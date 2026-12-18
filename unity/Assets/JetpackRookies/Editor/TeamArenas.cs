@@ -179,11 +179,11 @@ namespace JetpackRookies.EditorTools
             Color team = side < 0 ? BLUE : RED; string tn = side < 0 ? "Blue" : "Red";
             var teamGlow = Glow("Team" + tn + "Glow", team, 3f); var teamFlat = M("Team" + tn, team, .3f);
             var list = side < 0 ? blueSpawns : redSpawns;
-            float cx = side * 31;
+            float cx = side * 33;
             // raised base platform (top y = 2) on its own cliff, touching the plaza
-            Cube("BasePlatform", new Vector3(cx, -.5f, 0), new Vector3(18, 5, 20), stone);
-            Cube("BaseFloor", new Vector3(cx, 2.03f, 0), new Vector3(17.6f, .06f, 19.6f), TM("Floor", T.floor, .3f), 0, false);
-            Cube("BaseCliff", new Vector3(cx, -6.5f, 0), new Vector3(15, 8, 17), rock2);
+            Cube("BasePlatform", new Vector3(cx, -.5f, 0), new Vector3(22, 5, 20), stone);
+            Cube("BaseFloor", new Vector3(cx, 2.03f, 0), new Vector3(21.6f, .06f, 19.6f), TM("Floor", T.floor, .3f), 0, false);
+            Cube("BaseCliff", new Vector3(cx, -6.5f, 0), new Vector3(19, 8, 17), rock2);
             Shape(PrimitiveType.Cube, "BaseCliffTip", new Vector3(cx, -12, 0), new Vector3(9, 6, 10), rock2, new Vector3(0, 20, 8), false);
             // stairs down to the plaza, front and back
             foreach (float z in new[] { -6.5f, 6.5f })
@@ -194,21 +194,21 @@ namespace JetpackRookies.EditorTools
                     if (k == 4) { Cube("Rail", new Vector3(side * 19.4f, 1.5f, z - 2.4f), new Vector3(5, .15f, .15f), woodD, 0, false); Cube("Rail", new Vector3(side * 19.4f, 1.5f, z + 2.4f), new Vector3(5, .15f, .15f), woodD, 0, false); }
                 }
             // edge walls of the base (gaps for the stairs)
-            foreach (float z in new[] { -9.6f, 9.6f }) SnowCap(Cube("BaseWall", new Vector3(cx, 2.55f, z), new Vector3(17, 1.1f, .8f), stoneD));
-            SnowCap(Cube("BaseWall", new Vector3(side * 39.6f, 2.55f, 0), new Vector3(.8f, 1.1f, 19), stoneD));
+            foreach (float z in new[] { -9.6f, 9.6f }) SnowCap(Cube("BaseWall", new Vector3(cx, 2.55f, z), new Vector3(21, 1.1f, .8f), stoneD));
+            SnowCap(Cube("BaseWall", new Vector3(side * 43.6f, 2.55f, 0), new Vector3(.8f, 1.1f, 19), stoneD));
             SnowCap(Cube("BaseWall", new Vector3(side * 22.4f, 2.55f, 0), new Vector3(.8f, 1.1f, 7), stoneD));
 
             // gatehouse: walls around a glowing gate that faces the centre
-            float gx = side * 34.5f, inner = side * 31.2f; float y0 = 2;
-            Cube("HouseBack", new Vector3(side * 37.6f, y0 + 3.4f, 0), new Vector3(1.2f, 6.8f, 10), stoneD);
+            float gx = side * 37f, inner = side * 33.7f; float y0 = 2;
+            Cube("HouseBack", new Vector3(side * 40.1f, y0 + 3.4f, 0), new Vector3(1.2f, 6.8f, 10), stoneD);
             foreach (float z in new[] { -3.7f, 3.7f }) Cube("HousePillar", new Vector3(gx, y0 + 3.4f, z), new Vector3(7.4f, 6.8f, 2.6f), stone);
             Cube("HouseLintel", new Vector3(gx, y0 + 5.6f, 0), new Vector3(7.4f, 2.4f, 4.8f), stone);
-            Cube("GateDark", new Vector3(side * 36.6f, y0 + 2.2f, 0), new Vector3(.4f, 4.4f, 4.8f), M("GateDark", new Color(.04f, .05f, .08f)), 0, false);
+            Cube("GateDark", new Vector3(side * 39.1f, y0 + 2.2f, 0), new Vector3(.4f, 4.4f, 4.8f), M("GateDark", new Color(.04f, .05f, .08f)), 0, false);
             // glowing frame + inner glow
             Cube("GateFrameL", new Vector3(inner, y0 + 2.2f, -2.45f), new Vector3(.25f, 4.4f, .2f), teamGlow, 0, false);
             Cube("GateFrameR", new Vector3(inner, y0 + 2.2f, 2.45f), new Vector3(.25f, 4.4f, .2f), teamGlow, 0, false);
             Cube("GateFrameT", new Vector3(inner, y0 + 4.42f, 0), new Vector3(.25f, .2f, 5.1f), teamGlow, 0, false);
-            Cube("GatePortal", new Vector3(side * 36.3f, y0 + 2.2f, 0), new Vector3(.1f, 4.2f, 4.6f), Glow("Team" + tn + "Portal", team * .6f, 1.2f), 0, false);
+            Cube("GatePortal", new Vector3(side * 38.8f, y0 + 2.2f, 0), new Vector3(.1f, 4.2f, 4.6f), Glow("Team" + tn + "Portal", team * .6f, 1.2f), 0, false);
             // neon strip + roof with merlons + beacon light
             Cube("Neon", new Vector3(inner, y0 + 6.2f, 0), new Vector3(.2f, .18f, 9.6f), teamGlow, 0, false);
             Cube("Roof", new Vector3(gx, y0 + 7.0f, 0), new Vector3(8.2f, .6f, 10.6f), stoneD);
@@ -233,7 +233,7 @@ namespace JetpackRookies.EditorTools
             Cyl("SpawnPadInner", pad + Vector3.up * .12f, 4.6f, .1f, Glow("Team" + tn + "Pad", team * .55f, 1.4f), false);
             for (int k = 0; k < 5; k++) Cube("StarRay", pad + new Vector3(0, .16f, 0) + Quaternion.Euler(0, k * 72, 0) * Vector3.forward * .7f, new Vector3(.5f, .04f, 1.4f), white, k * 72, false);
             for (int k = 0; k < 4; k++) AddSpawn(spawns, pad + Quaternion.Euler(0, k * 90 + 45, 0) * Vector3.forward * 1.6f, list);
-            AddSpawn(spawns, new Vector3(side * 33, y0, -7), list); AddSpawn(spawns, new Vector3(side * 33, y0, 7), list);
+            AddSpawn(spawns, new Vector3(side * 30, y0, -7), list); AddSpawn(spawns, new Vector3(side * 30, y0, 7), list);
 
             // a few crates and barrels on the base
             Crate(new Vector3(side * 24.5f, y0, 6.5f), 1.6f, wood, woodD, 15); Crate(new Vector3(side * 25.6f, y0, 7.6f), 1.2f, wood, woodD, -10);
@@ -441,7 +441,7 @@ namespace JetpackRookies.EditorTools
         {
             Material crystal = T.lava ? Glow("CrystalPurple", new Color(.7f, .35f, 1f), 2.2f) : TG("IceCrystal", T.accent, 1.6f);
             var trunk = TM("Trunk", T.lava ? new Color(.25f, .2f, .2f) : new Color(.42f, .3f, .2f), .1f);
-            Vector3[] treeSpots = { new Vector3(-38, 2, -9), new Vector3(38, 2, 9), new Vector3(-19, 0, 13), new Vector3(19, 0, -13), new Vector3(-12, 0, -19), new Vector3(12, 0, 19), new Vector3(-38, 2, 9), new Vector3(38, 2, -9) };
+            Vector3[] treeSpots = { new Vector3(-42, 2, -9), new Vector3(42, 2, 9), new Vector3(-19, 0, 13), new Vector3(19, 0, -13), new Vector3(-12, 0, -19), new Vector3(12, 0, 19), new Vector3(-42, 2, 9), new Vector3(42, 2, -9) };
             foreach (var p in treeSpots)
             {
                 if (T.lava) DeadTree(p, trunk);
@@ -449,7 +449,7 @@ namespace JetpackRookies.EditorTools
                 else Pine(p, trunk);
             }
             if (!T.jungle)
-                foreach (var p in new[] { new Vector3(-20, 0, -4), new Vector3(20, 0, 4), new Vector3(-6, 0, -20.5f), new Vector3(6, 0, -20.5f), new Vector3(-36, 2, -8.5f), new Vector3(36, 2, 8.5f) })
+                foreach (var p in new[] { new Vector3(-20, 0, -4), new Vector3(20, 0, 4), new Vector3(-6, 0, -20.5f), new Vector3(6, 0, -20.5f), new Vector3(-40, 2, -8.5f), new Vector3(40, 2, 8.5f) })
                     for (int k = 0; k < 4; k++)
                     {
                         float h = Random.Range(1f, 2.4f);
