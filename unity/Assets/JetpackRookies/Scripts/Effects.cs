@@ -53,7 +53,7 @@ namespace JetpackRookies
         {
             Puff(p, new Color(1f, .7f, .15f), 16, .6f, 9f); Puff(p, new Color(.35f, .33f, .3f), 10, .8f, 3f);
             Play("boom", p, 1f);
-            foreach (var s in Object.FindObjectsByType<Soldier>(FindObjectsSortMode.None))
+            foreach (var s in Object.FindObjectsByType<Soldier>(FindObjectsInactive.Exclude))
             {
                 if (s.Dead) continue;
                 var c = s.transform.position + Vector3.up; float d = Vector3.Distance(c, p);

@@ -1,0 +1,5 @@
+Jetpack Rookies - third-party assets
+Models/Kenney/*.glb and Resources/JRAudio/k*.ogg come from Kenney's official starter kits
+(github.com/KenneyNL/starter-kit-3d-platformer and starter-kit-fps), released under CC0 1.0
+(public domain: free for commercial use, no attribution required). Thank you, Kenney (kenney.nl).
+Textures were packed into the .glb files and characters are recoloured in game.

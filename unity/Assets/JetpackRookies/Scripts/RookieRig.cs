@@ -10,6 +10,8 @@ namespace JetpackRookies
     {
         public Soldier soldier;
         public bool victory;
+        public GameObject gunModel, gunModel2;   // CC0 blasters (rifle/sniper, smg/shotgun); toy-block rifle if empty
+        GameObject gA, gB; int shown = -1;
 
         static readonly Dictionary<string, string[]> PARTS = new Dictionary<string, string[]>
         {
@@ -63,10 +65,32 @@ namespace JetpackRookies
             var rp = pivots["right_arm"]; var gun = new GameObject("Gun").transform; gun.SetParent(rp, false);
             gun.position = transform.TransformPoint(Center("Glove_R")); gun.localRotation = Quaternion.Euler(90, 0, 0);
             void Part(Vector3 size, Vector3 pos, Color c) { var g = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(g.GetComponent<Collider>()); g.transform.SetParent(gun, false); g.transform.localScale = size; g.transform.localPosition = pos; Effects.Tint(g, c); }
+            if (gunModel)
+            {
+                var rootT = transform.root; var rr = rootT.rotation; rootT.rotation = Quaternion.identity;
+                gA = Blaster(gunModel, gun, 1.05f); gB = Blaster(gunModel2, gun, 1.1f);
+                rootT.rotation = rr; return;
+            }
             Part(new Vector3(.14f, .18f, .75f), new Vector3(0, .05f, .25f), new Color(.17f, .18f, .2f));
             Part(new Vector3(.07f, .07f, .45f), new Vector3(0, .08f, .8f), new Color(.12f, .12f, .13f));
             Part(new Vector3(.1f, .22f, .12f), new Vector3(0, -.12f, .3f), new Color(.17f, .18f, .2f));
             Part(new Vector3(.12f, .16f, .3f), new Vector3(0, 0, -.2f), new Color(.42f, .29f, .16f));
+        }
+
+        // Scales a blaster model so it is `len` metres long and lines it up with the arm (barrel along the gun's +Z).
+        static GameObject Blaster(GameObject src, Transform gun, float len)
+        {
+            if (!src) return null;
+            var g = Instantiate(src, gun); foreach (var c in g.GetComponentsInChildren<Collider>()) Destroy(c);
+            g.transform.localPosition = Vector3.zero; g.transform.localRotation = Quaternion.identity; g.transform.localScale = Vector3.one;
+            var rs = g.GetComponentsInChildren<Renderer>(); if (rs.Length == 0) return g;
+            // measure along the gun's own forward axis
+            Bounds B() { var b = new Bounds(gun.InverseTransformPoint(rs[0].bounds.center), Vector3.zero);
+                foreach (var r in rs) { var bb = r.bounds; for (int i = 0; i < 8; i++) b.Encapsulate(gun.InverseTransformPoint(bb.center + Vector3.Scale(bb.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2f - 1)))); } return b; }
+            var lb = B(); float lenLocal = len / Mathf.Max(.001f, gun.lossyScale.z);
+            g.transform.localScale = Vector3.one * (lenLocal / Mathf.Max(.001f, lb.size.z));
+            lb = B(); g.transform.localPosition -= new Vector3(lb.center.x, lb.center.y, lb.center.z - lb.extents.z * .45f);   // grip in the glove
+            return g;
         }
 
         static float E(float cur, float target, float k) => Mathf.Lerp(cur, target, 1 - Mathf.Exp(-k * Time.deltaTime * 60f));
@@ -122,6 +146,11 @@ namespace JetpackRookies
                 }
                 if (hit) z += sd * .8f;
                 SetRot(A, x, 0, z, 20);
+            }
+            if (gA)
+            {
+                int want = s.Weapon != null && (s.Weapon.id == WeaponId.SMG || s.Weapon.id == WeaponId.Shotgun) && gB ? 1 : 0;
+                if (want != shown) { shown = want; gA.SetActive(want == 0); if (gB) gB.SetActive(want == 1); }
             }
             bool jet = s.Jetting;
             float pulse = jet ? 1 + Mathf.Abs(Mathf.Sin(t * 16)) * .35f : 1;

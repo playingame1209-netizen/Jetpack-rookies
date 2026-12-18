@@ -40,6 +40,9 @@ namespace JetpackRookies
 
         void Awake() { I = this; }
 
+        /// Coins picked up in the arena (saved straight away).
+        public void AddCoins(int n) { Coins += n; matchCoins += n; PlayerPrefs.Save(); }
+
         void Start()
         {
             Soldiers.Clear();

@@ -66,7 +66,7 @@ namespace JetpackRookies
         CharacterController cc;
         Vector3 vel;
         float fireT, reloadT;
-        bool fireHeld;
+        bool fireHeld, wasGrounded;
 
         public Vector3 EyePos => transform.position + Vector3.up * 1.9f;
         public Vector3 HeadPos => transform.position + Vector3.up * 2.1f;
@@ -104,7 +104,10 @@ namespace JetpackRookies
             else Fuel01 = Mathf.Min(1, Fuel01 + Time.deltaTime * .06f);
             vel.y = Mathf.Min(maxRise, vel.y - gravity * Time.deltaTime);
             if (Grounded && vel.y < 0 && !Jetting) vel.y = -2f;
+            float fallSpeed = vel.y;
             cc.Move(vel * Time.deltaTime);
+            if (cc.isGrounded && !wasGrounded && fallSpeed < -9f) Effects.Play("kland", transform.position, isPlayer ? .6f : .25f);
+            wasGrounded = cc.isGrounded;
             if (transform.position.y < -40) Die(LastHitBy != null && Time.time - lastHitTime < 6 ? LastHitBy : null, "Fell");
 
             // weapon
@@ -152,6 +155,9 @@ namespace JetpackRookies
             g.AddComponent<Grenade>().owner = this;
             Effects.Tint(g, new Color(.25f, .35f, .12f));
         }
+
+        /// Jump pads: replace the velocity (keeps some horizontal speed).
+        public void Launch(Vector3 v) { vel = new Vector3(vel.x * .5f + v.x, v.y, vel.z * .5f + v.z); }
 
         public bool IsEnemy(Soldier o) => o != this && (team == 0 || o.team != team);
 
