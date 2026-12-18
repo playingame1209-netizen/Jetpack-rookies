@@ -7,11 +7,15 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack the zip
+      - name: Find the Android project
         run: |
-          Z="$(ls *.zip | head -1)"
-          unzip -q "$Z" -d src
-          P="$(dirname "$(find src -path '*/android/settings.gradle' | head -1)")"
+          if [ -f android/settings.gradle ]; then
+            P=android
+          else
+            Z="$(ls *.zip | head -1)"
+            unzip -q "$Z" -d src
+            P="$(dirname "$(find src -path '*/android/settings.gradle' | head -1)")"
+          fi
           echo "P=$P" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:

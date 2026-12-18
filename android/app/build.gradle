@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.jetpackrookies.game'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.jetpackrookies.game'
+        minSdk 24
+        targetSdk 35
+        versionCode 8
+        versionName '1.7.0'
+        // Replace with YOUR AdMob IDs before publishing (these are Google's public test IDs).
+        manifestPlaceholders = [admobAppId: 'ca-app-pub-3940256099942544~3347511713']
+        buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        release {
+            def ks = System.getenv('JR_KEYSTORE')
+            if (ks) { storeFile file(ks); storePassword System.getenv('JR_KEYSTORE_PASSWORD'); keyAlias System.getenv('JR_KEY_ALIAS'); keyPassword System.getenv('JR_KEY_PASSWORD') }
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; if (System.getenv('JR_KEYSTORE')) signingConfig signingConfigs.release }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+}

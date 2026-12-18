@@ -1,0 +1,25 @@
+PRIVACY POLICY: JETPACK ROOKIES
+Last updated: [DATE]
+
+[YOUR NAME OR STUDIO NAME] ("we") makes the game Jetpack Rookies. This policy explains what information the game uses.
+
+1. Information the game keeps on your device
+Your player name, settings, level, coins, unlocked skins and mission progress are saved only on your own device. We do not receive them.
+
+2. Advertising
+The Android app shows optional rewarded video ads from Google AdMob. Google may collect and use your device's advertising ID, approximate location (from IP address) and information about ad interactions to show and measure ads. Players in the European Economic Area, the UK and Switzerland are asked for consent first. You can reset or delete your advertising ID in your device's Google settings.
+Google's policy: https://policies.google.com/technologies/partner-sites
+
+3. Playing with friends
+Hotspot matches send game data (name, position, actions) directly between the phones in the match. Online matches with a room code use the free PeerJS connection service (peerjs.com) to connect the phones, then send the same game data between them. Your IP address is visible to the other players and to that service while you play. We do not store it.
+
+3a. Fonts and 3D engine
+The game loads its fonts from Google Fonts and, when online, its 3D engine from public code libraries (cdnjs, jsDelivr). These services receive your IP address when the game loads them.
+
+4. Children
+The game is not directed at children under 13. If you believe a child has provided personal information, contact us and we will help remove it.
+
+5. Contact
+[YOUR EMAIL ADDRESS]
+
+How to publish this: replace everything in [brackets], paste the text into a free page (for example a Google Sites page or a GitHub Pages page), and give that page's link to Google Play.
