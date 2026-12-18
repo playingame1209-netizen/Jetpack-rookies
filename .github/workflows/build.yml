@@ -1,0 +1,35 @@
+name: Build Jetpack Rookies
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the zip
+        run: |
+          Z="$(ls *.zip | head -1)"
+          unzip -q "$Z" -d src
+          P="$(dirname "$(find src -path '*/android/settings.gradle' | head -1)")"
+          echo "P=$P" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build the APK
+        run: |
+          cd "$P"
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/src/main/assets/three.min.js
+          curl -fsSL https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js -o app/src/main/assets/GLTFLoader.js
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/JetpackRookies.apk"
+      - name: Put the APK on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest JetpackRookies.apk --title "Jetpack Rookies" --notes "Tap JetpackRookies.apk to download, then open it to install."
