@@ -430,7 +430,7 @@ summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weig
 .dmgn{position:absolute;pointer-events:none;font:400 20px "Russo One",sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.6);animation:dmgf .75s ease-out forwards;z-index:4;transform:translate(-50%,-50%)}
 .dmgn.h{color:#ffd34d;font-size:26px}
 @keyframes dmgf{0%{opacity:0;margin-top:0;scale:.6}15%{opacity:1;scale:1.25}100%{opacity:0;margin-top:-46px;scale:1}}
-#kob{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font:400 clamp(28px,5vw,46px) "Russo One",sans-serif;color:#fff;text-shadow:0 3px 0 #b3261e,0 0 18px rgba(255,80,40,.6);pointer-events:none;opacity:0;z-index:4;white-space:nowrap;text-align:center}
+#kob{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font:400 clamp(28px,5vw,46px) "Russo One",sans-serif;color:#fff;text-shadow:0 3px 0 #b3261e,0 0 18px rgba(255,80,40,.6);pointer-events:none;opacity:0;z-index:4;white-space:nowrap;text-align:center}
 #kob small{display:block;font-size:.45em;color:#ffd34d;text-shadow:0 2px 0 #000}
 #kob.on{animation:kob 1.1s ease-out}
 @keyframes kob{0%{opacity:0;scale:2}12%{opacity:1;scale:1}75%{opacity:1;scale:1}100%{opacity:0;scale:.9}}
@@ -448,7 +448,7 @@ summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weig
 #board{width:150px;font-size:11px;padding:5px 8px}
 #mmap{right:10px;top:120px}
 .slot{min-width:54px;padding:2px 7px}.slot b,#nades b{font-size:13px}
-#hud .touch{padding:0!important;aspect-ratio:1/1;height:auto!important;line-height:1!important;overflow:hidden}
+#hud .touch{padding:0!important;line-height:1!important;overflow:hidden;min-height:0!important;box-sizing:border-box!important}
 #hud .touch{font-size:9px!important;padding-bottom:8%!important}
 .tc #board{display:none}
 .tc #mmap{top:8px;width:92px;height:92px}
@@ -459,6 +459,10 @@ summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weig
 #score{left:104px;top:8px}
 .tc #feed{top:52px;left:10px}
 #hud .bars .b:first-child{height:18px}#hud #hpt{line-height:18px;font-size:13px}
+.tc #slots{top:auto!important;bottom:12px!important;left:50%!important;transform:translateX(-50%)!important;gap:8px}
+.tc .slot{min-width:92px;min-height:46px;padding:4px 12px;border-radius:14px}.tc .slot b{font-size:15px}.tc .slot.act{box-shadow:0 0 0 2px #ffd34d,0 0 12px #ffd34d88}
+.tc #nades{min-height:46px}
+.tc #tSwap{display:none!important}
 @media (max-height:520px){#score{left:94px}#hud #timer{font-size:15px}.tc #mmap{width:80px;height:80px}#score div{font-size:15px}}
 </style>
 <style>
@@ -2124,7 +2128,7 @@ const LPRE={right:LDEF,left:Object.fromEntries(Object.entries(LDEF).map(([k,[x,y
 S.tlp=LPRE[S.tlp]?S.tlp:'right';S.tlpos=S.tlpos&&typeof S.tlpos==='object'?S.tlpos:null;
 S.bsz=S.bsz&&typeof S.bsz==='object'?S.bsz:{};S.topa=clamp(+S.topa||.9,.25,1);S.stk=Object.assign({size:110,fixed:false,pos:null},S.stk&&typeof S.stk==='object'?S.stk:{});
 const stkPos=()=>S.stk.pos||(S.tlp==='left'?[82,70]:[16,70]);
-function applyLayout(){const pos=S.tlpos||LPRE[S.tlp];for(const id of TB){const b=$(id),p=(pos[id]||LDEF[id]);b.style.left=p[0]+'%';b.style.top=p[1]+'%';b.style.right='auto';b.style.bottom='auto';b.style.transform='translate(-50%,-50%)';b.style.setProperty('--bs',clamp(+S.bsz[id]||1,.5,1.8))}
+function applyLayout(){const pos=S.tlpos||LPRE[S.tlp];for(const id of TB){const b=$(id),p=(pos[id]||LDEF[id]);b.style.left=p[0]+'%';b.style.top=p[1]+'%';b.style.right='auto';b.style.bottom='auto';b.style.transform='translate(-50%,-50%)';b.style.setProperty('--bs',clamp(+S.bsz[id]||1,.5,1.8));{const z=({tFire:88,tJet:72,tRel:54,tNade:58,tSwap:54,tZoom:54,tPick:76})[id]||56;for(const k of['width','height','min-width','max-width','max-height'])b.style.setProperty(k,z+'px','important');b.style.setProperty('min-height','0','important')}}
  wrap.style.setProperty('--to',S.topa);wrap.style.setProperty('--sk',S.stk.size+'px');const st=$('stick');st.classList.toggle('fixed',!!S.stk.fixed);
  if(S.stk.fixed){const [x,y]=stkPos();st.style.left=`calc(${x}% - ${S.stk.size/2}px)`;st.style.top=`calc(${y}% - ${S.stk.size/2}px)`}
  $('tlayNote').textContent=(S.tlpos?'Using your own button positions. ':'')+(S.tlp==='left'?'Buttons on the left; drag on the right side to move and the left side to look.':S.tlp==='high'?'Buttons raised higher so your thumbs reach them easily.':'Buttons on the right; drag on the left side to move.')}
