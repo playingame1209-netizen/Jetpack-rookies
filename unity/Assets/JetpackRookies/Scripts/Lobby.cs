@@ -8,7 +8,8 @@ namespace JetpackRookies
     /// match setup (mode, arena, bots, difficulty), a rarity shop paid with coins or gems, and settings.
     public class Lobby : MonoBehaviour
     {
-        enum Page { Home, Customize, Shop, Settings }
+        enum Page { Home, Customize, Shop, Settings, Online }
+        string joinCode = "";
         Page page;
         string shopKind = "paint", toast; float toastT;
         Vector2 scroll;
@@ -24,7 +25,7 @@ namespace JetpackRookies
             "Tip: AIM steadies your shots - the sniper gets a real scope.",
             "Tip: every level up gives you 5 gems for the shop." };
 
-        static readonly Color Yellow = new Color(1f, .78f, .15f), Blue = new Color(.3f, .62f, 1f), Navy = new Color(.08f, .11f, .2f, .78f), Green = new Color(.35f, .85f, .4f);
+        static readonly Color Yellow = new Color(1f, .78f, .15f), Blue = new Color(.3f, .62f, 1f), Navy = new Color(.08f, .11f, .2f, .78f), Green = new Color(.3f, .8f, .4f);
 
         void Start()
         {
@@ -58,6 +59,7 @@ namespace JetpackRookies
                 case Page.Customize: Customize(W, H, s); break;
                 case Page.Shop: Shop(W, H, s); break;
                 case Page.Settings: Settings(W, H, s); break;
+                case Page.Online: Online(gm, W, H, s); break;
             }
             if (toastT > 0)
             {
@@ -99,9 +101,10 @@ namespace JetpackRookies
         {
             float x = 24 * s, y = 110 * s, w = 300 * s;
             if (UiKit.Button(new Rect(x, y, w, 110 * s), "PLAY", Yellow, 52)) { gm.BeginMatch(); return; }
-            y += 130 * s;
-            if (UiKit.Button(new Rect(x, y, w, 70 * s), "CUSTOMIZE", Blue, 26)) page = Page.Customize; y += 86 * s;
-            if (UiKit.Button(new Rect(x, y, w, 70 * s), "SHOP", new Color(.95f, .4f, .6f), 26)) page = Page.Shop; y += 86 * s;
+            y += 126 * s;
+            if (UiKit.Button(new Rect(x, y, w, 70 * s), "PLAY ONLINE", Green, 26)) page = Page.Online; y += 84 * s;
+            if (UiKit.Button(new Rect(x, y, w, 70 * s), "CUSTOMIZE", Blue, 26)) page = Page.Customize; y += 84 * s;
+            if (UiKit.Button(new Rect(x, y, w, 70 * s), "SHOP", new Color(.95f, .4f, .6f), 26)) page = Page.Shop; y += 84 * s;
             if (UiKit.Button(new Rect(x, y, w, 70 * s), "SETTINGS", new Color(.45f, .5f, .62f), 26)) page = Page.Settings;
 
             var p = new Rect(W - 390 * s, 96 * s, 370 * s, 548 * s); UiKit.Panel(p, Navy);
@@ -242,6 +245,30 @@ namespace JetpackRookies
                 }
             }
             GUI.EndScrollView();
+        }
+
+        // ---------------- ONLINE ----------------
+        void Online(GameManager gm, float W, float H, float s)
+        {
+            var om = OnlineManager.Get();
+            if (Back(s, H) && !om.Busy) page = Page.Home;
+            var p = new Rect(W / 2 - 320 * s, 96 * s, 640 * s, H - 120 * s); UiKit.Panel(p, Navy);
+            float px = p.x + 28 * s, pw = p.width - 56 * s, py = p.y + 14 * s;
+            UiKit.Text(new Rect(px, py, pw, 44 * s), "PLAY ONLINE", 32, Yellow); py += 46 * s;
+            string modeName = gm.mode == GameMode.TeamBattle ? "TEAM BATTLE" : "FREE-FOR-ALL";
+            int cur = System.Array.IndexOf(Arenas, SceneManager.GetActiveScene().name);
+            UiKit.Text(new Rect(px, py, pw, 28 * s), modeName + "  ·  " + (cur >= 0 ? ArenaNames[cur] : "ARENA") + "  ·  up to " + OnlineManager.MaxPlayers + " players", 18, Color.white); py += 30 * s;
+            if (gm.mode == GameMode.Survival) { UiKit.Text(new Rect(px, py, pw, 24 * s), "Survival is offline only - online uses Free-for-all", 15, new Color(1, .8f, .5f)); }
+            py += 26 * s;
+            bool free = !om.Busy && !om.InSession;
+            if (UiKit.Button(new Rect(px, py, pw, 92 * s), "QUICK MATCH", Yellow, 40, null, free)) om.QuickMatch(); py += 100 * s;
+            UiKit.Text(new Rect(px, py, pw, 22 * s), "Jump into an open game, or start one. Bots fill the empty spots.", 15, new Color(1, 1, 1, .7f)); py += 34 * s;
+            if (UiKit.Button(new Rect(px, py, pw, 64 * s), "HOST A PRIVATE ROOM", Blue, 24, null, free)) om.HostPrivate(); py += 74 * s;
+            UiKit.Text(new Rect(px, py, pw, 24 * s), "JOIN A FRIEND'S ROOM", 18, new Color(1, 1, 1, .75f), TextAnchor.MiddleLeft); py += 28 * s;
+            var tf = new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(28 * s), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            joinCode = GUI.TextField(new Rect(px, py, pw * .62f, 60 * s), joinCode.ToUpperInvariant(), 10, tf);
+            if (UiKit.Button(new Rect(px + pw * .65f, py, pw * .35f, 60 * s), "JOIN", Green, 26, null, free)) om.JoinCode(joinCode); py += 74 * s;
+            if (!string.IsNullOrEmpty(om.Status)) UiKit.Text(new Rect(px, py, pw, 50 * s), om.Status, 20, om.Busy ? Color.white : Yellow);
         }
 
         // ---------------- SETTINGS ----------------

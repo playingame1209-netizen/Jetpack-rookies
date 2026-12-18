@@ -49,14 +49,14 @@ namespace JetpackRookies
         public float Hp { get; private set; }
         public float Fuel01 { get; private set; } = 1f;
         public bool Dead { get; private set; }
-        public bool Grounded => cc.isGrounded;
+        public bool Grounded => Remote ? remoteGrounded : cc.isGrounded;
         public bool Jetting { get; private set; }
         public Vector3 Velocity => vel;
         public float Yaw { get; private set; }
         public float Pitch { get; private set; }
         public WeaponDef Weapon { get; private set; }
         public int Mag { get; private set; }
-        public bool Reloading => reloadT > 0;
+        public bool Reloading => Remote ? remoteReload : reloadT > 0;
         public bool Aiming { get; private set; }
         public Transform muzzle;         // set by the character rig to the tip of the visible blaster
         public bool fullLoadout;         // the player carries all four weapons
@@ -69,6 +69,15 @@ namespace JetpackRookies
         float lastHitTime;
 
         public System.Func<SoldierInput> brain;   // set by PlayerBrain / BotBrain
+
+        // ---- online (set by NetSoldier; all null/false offline) ----
+        public bool Remote;                                       // someone else's soldier: shown, not simulated here
+        public System.Action<Vector3, Quaternion> OnTeleport;     // jump without smoothing on other screens
+        public System.Func<Soldier, float, bool, Vector3, bool> NetHit;   // returns true when the hit was sent to the host
+        public System.Action<Vector3, Vector3> NetShot, NetGrenade;
+        public System.Action NetFell;
+        public System.Action<Vector3, float> NetRespawn;          // host only: respawn through the network
+        bool remoteGrounded, remoteReload; Vector3 lastPos;
         CharacterController cc;
         Vector3 vel;
         float fireT, reloadT;
@@ -93,15 +102,52 @@ namespace JetpackRookies
 
         public void Respawn(Vector3 pos, float yaw)
         {
-            cc.enabled = false; transform.position = pos; cc.enabled = true;
+            cc.enabled = false; transform.position = pos; transform.rotation = Quaternion.Euler(0, yaw, 0);
+            OnTeleport?.Invoke(pos, transform.rotation);
+            cc.enabled = true; SetVisible(true);
             vel = Vector3.zero; Hp = maxHp; Fuel01 = 1; Dead = false; Yaw = yaw; Pitch = 0; Grenades = 2; LastHitBy = null;
             SetWeapon(isPlayer ? WeaponId.Rifle : (WeaponId)Random.Range(0, 4)); fullLoadout = isPlayer;
             gameObject.SetActive(true);
         }
 
+        /// Spawn: through the network when online, directly offline.
+        public void RespawnAt(Vector3 pos, float yaw) { if (NetRespawn != null) NetRespawn(pos, yaw); else Respawn(pos, yaw); }
+
+        void SetVisible(bool v) { foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = v; }
+
+        // ---- remote copies: state comes from the network ----
+        public void SetRemoteState(float yaw, float pitch, bool grounded, bool jetting, bool aiming, bool reloading)
+        { Yaw = yaw; Pitch = pitch; remoteGrounded = grounded; Jetting = jetting; Aiming = aiming; remoteReload = reloading; }
+        public void SetRemoteWeapon(WeaponId id) { if (Weapon == null || Weapon.id != id) Weapon = WeaponDef.Get(id); }
+        public void RemoteShot(Vector3 from, Vector3 to, WeaponId w)
+        {
+            ShotFlash = .05f; Effects.Tracer(from, to); Effects.Muzzle(from, (to - from).normalized, false);
+            if (w == WeaponId.Shotgun) for (int i = 0; i < 4; i++) Effects.Tracer(from, to + Random.insideUnitSphere * Vector3.Distance(from, to) * .06f);
+            Effects.Play(w == WeaponId.SMG ? "smg" : w == WeaponId.Shotgun ? "shotgun" : w == WeaponId.Sniper ? "sniper" : "rifle", transform.position, .45f);
+        }
+        public void ApplyServerStats(float hp, int kills, int deaths)
+        {
+            if (hp < Hp - .5f) { HurtFlash = .25f; if (isPlayer) Effects.Play("hit", transform.position, .5f); }
+            Hp = hp; Kills = kills; Deaths = deaths;
+        }
+        public void ApplyDead(bool dead)
+        {
+            if (dead && !Dead) { Dead = true; Effects.Puff(transform.position + Vector3.up, Color.white, 14); SetVisible(false); if (cc) cc.enabled = false; }
+            else if (!dead && Dead) { Dead = false; Hp = maxHp; SetVisible(true); if (cc) cc.enabled = true; }
+        }
+        /// Host: bring back to life before the owner moves it to the spawn point.
+        public void ServerRevive() { Hp = maxHp; Dead = false; LastHitBy = null; SetVisible(true); if (cc) cc.enabled = true; }
+        public void ServerFell() { if (!Dead) Die(LastHitBy != null && Time.time - lastHitTime < 6 ? LastHitBy : null, "Fell"); }
+
         void Update()
         {
             HurtFlash = Mathf.Max(0, HurtFlash - Time.deltaTime); ShotFlash = Mathf.Max(0, ShotFlash - Time.deltaTime);
+            if (Remote)
+            {
+                // velocity from the smoothed network position, for the run / jump animations
+                if (Time.deltaTime > 0) vel = Vector3.Lerp(vel, (transform.position - lastPos) / Time.deltaTime, .35f);
+                lastPos = transform.position; return;
+            }
             if (Dead || brain == null) return;
             var inp = brain();
             Aiming = inp.aim;
@@ -126,7 +172,11 @@ namespace JetpackRookies
             cc.Move(vel * Time.deltaTime);
             if (cc.isGrounded && !wasGrounded && fallSpeed < -9f) Effects.Play("kland", transform.position, isPlayer ? .6f : .25f);
             wasGrounded = cc.isGrounded;
-            if (transform.position.y < -40) Die(LastHitBy != null && Time.time - lastHitTime < 6 ? LastHitBy : null, "Fell");
+            if (transform.position.y < -40)
+            {
+                if (Net.IsClientOnly) NetFell?.Invoke();   // the host decides the KO
+                else Die(LastHitBy != null && Time.time - lastHitTime < 6 ? LastHitBy : null, "Fell");
+            }
 
             // weapon
             fireT -= Time.deltaTime;
@@ -161,12 +211,14 @@ namespace JetpackRookies
                         bool head = hit.point.y > target.transform.position.y + 1.75f;
                         float dmg = Weapon.damage * (head ? 1.8f : 1f) * (Weapon.id == WeaponId.Shotgun && hit.distance > 15 ? .5f : 1f);
                         if (IsEnemy(target) && !target.Dead) { hitSomeone = true; headHit |= head; }
-                        target.TakeDamage(dmg, this, Weapon.name, head, dir * 2f);
+                        if (NetHit != null && NetHit(target, dmg, head, dir * 2f)) { if (isPlayer && IsEnemy(target) && !target.Dead) GameManager.I?.OnPlayerHit(target, dmg, head); }
+                        else target.TakeDamage(dmg, this, Weapon.name, head, dir * 2f);
                         Effects.Impact(hit.point, hit.normal, true);
                     }
                     else Effects.Impact(hit.point, hit.normal, false);
                 }
                 Effects.Tracer(mz, end, isPlayer);
+                if (i == 0) NetShot?.Invoke(mz, end);
             }
             Effects.Muzzle(mz, baseDir, isPlayer);
             if (isPlayer)
@@ -180,9 +232,16 @@ namespace JetpackRookies
         void ThrowGrenade()
         {
             Grenades--;
+            var pos = EyePos + AimDir * .8f; var v = AimDir * 16f + Vector3.up * 4f + vel * .5f;
+            SpawnGrenade(pos, v); NetGrenade?.Invoke(pos, v);
+        }
+
+        /// The grenade flies on every screen; only the host's copy does damage (see Effects.Explode).
+        public void SpawnGrenade(Vector3 pos, Vector3 v)
+        {
             var g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            g.name = "Grenade"; g.transform.localScale = Vector3.one * .3f; g.transform.position = EyePos + AimDir * .8f;
-            var rb = g.AddComponent<Rigidbody>(); rb.linearVelocity = AimDir * 16f + Vector3.up * 4f + vel * .5f;
+            g.name = "Grenade"; g.transform.localScale = Vector3.one * .3f; g.transform.position = pos;
+            var rb = g.AddComponent<Rigidbody>(); rb.linearVelocity = v;
             g.AddComponent<Grenade>().owner = this;
             Effects.Tint(g, new Color(.25f, .35f, .12f));
         }
@@ -194,7 +253,7 @@ namespace JetpackRookies
 
         public void TakeDamage(float dmg, Soldier from, string weapon, bool head, Vector3 push)
         {
-            if (Dead) return;
+            if (Dead || Net.IsClientOnly) return;   // online, only the host applies damage
             if (from != null && from != this && !from.IsEnemy(this)) return;
             Hp -= dmg; HurtFlash = .25f; vel += push;
             if (from != null && from != this) { LastHitBy = from; lastHitTime = Time.time; }
@@ -210,8 +269,8 @@ namespace JetpackRookies
             var killer = from != null && from != this ? from : (LastHitBy != null && Time.time - lastHitTime < 6 ? LastHitBy : null);
             if (killer) killer.Kills++;
             Effects.Puff(transform.position + Vector3.up, Color.white, 14);
+            SetVisible(false); cc.enabled = false;
             GameManager.I?.OnKill(killer, this, weapon, head);
-            gameObject.SetActive(false);
         }
     }
 }

@@ -5,6 +5,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Unity.Netcode;
+using Unity.Netcode.Components;
 
 namespace JetpackRookies.EditorTools
 {
@@ -90,9 +92,22 @@ namespace JetpackRookies.EditorTools
             // --- soldiers ---
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(MODEL);
             if (!model) Debug.LogWarning("Jetpack Rookies: the Rookie model did not import. Install glTFast (com.unity.cloud.gltfast) and reimport " + MODEL + ". Using capsule soldiers for now.");
-            var botGo = MakeSoldier("Bot", null, false);   // bots are CC0 "Bolt Bots"
-            var prefab = PrefabUtility.SaveAsPrefabAsset(botGo, ROOT + "/Prefabs/Bot.prefab");
+            // network prefabs (also used offline): bots, the online player, the online match state
+            System.IO.Directory.CreateDirectory(ROOT + "/Resources/Net"); AssetDatabase.Refresh();
+            var botGo = MakeSoldier("NetBot", null, false);   // bots are CC0 "Bolt Bots"
+            MakeNetworked(botGo);
+            var prefab = PrefabUtility.SaveAsPrefabAsset(botGo, ROOT + "/Resources/Net/NetBot.prefab");
             Object.DestroyImmediate(botGo);
+            var netPlayer = MakeSoldier("NetPlayer", model, true);
+            var nlook = netPlayer.AddComponent<PlayerLook>();
+            nlook.rookie = netPlayer.transform.Find("Rookie")?.gameObject;
+            var nbot = AddRobot(netPlayer, netPlayer.GetComponent<Soldier>()); nlook.robot = nbot; if (nlook.rookie && nbot) nbot.SetActive(false);
+            MakeNetworked(netPlayer);
+            PrefabUtility.SaveAsPrefabAsset(netPlayer, ROOT + "/Resources/Net/NetPlayer.prefab");
+            Object.DestroyImmediate(netPlayer);
+            var matchGo = new GameObject("NetMatch"); matchGo.AddComponent<NetworkObject>(); matchGo.AddComponent<NetMatch>();
+            PrefabUtility.SaveAsPrefabAsset(matchGo, ROOT + "/Resources/Net/NetMatch.prefab");
+            Object.DestroyImmediate(matchGo);
             var player = MakeSoldier("Player", model, true);
             // the player can switch between the Rookie and a Bolt Bot in Customize
             var look = player.AddComponent<PlayerLook>();
@@ -350,6 +365,18 @@ namespace JetpackRookies.EditorTools
             foreach (var c in vp.components) { c.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy; AssetDatabase.AddObjectToAsset(c, vp); }
             EditorUtility.SetDirty(vp);
             var vol = new GameObject("ToyLook").AddComponent<Volume>(); vol.isGlobal = true; vol.sharedProfile = vp;
+        }
+
+        /// NetworkObject + owner-authoritative NetworkTransform (position and turning only) + NetSoldier.
+        static void MakeNetworked(GameObject go)
+        {
+            go.AddComponent<NetworkObject>();
+            var nt = go.AddComponent<NetworkTransform>();
+            nt.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
+            nt.SyncRotAngleX = false; nt.SyncRotAngleZ = false;
+            nt.SyncScaleX = false; nt.SyncScaleY = false; nt.SyncScaleZ = false;
+            nt.Interpolate = true;
+            go.AddComponent<NetSoldier>();
         }
 
         static int Order(string path)

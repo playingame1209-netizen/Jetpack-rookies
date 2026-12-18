@@ -9,17 +9,28 @@ namespace JetpackRookies
         public GameObject rookie, robot;
         float cheerT;
 
-        void Start() => Refresh();
+        public bool remote;   // another player's character online: look comes from the network
 
+        void Start() { if (!remote) Refresh(); }
+
+        /// This device's own choices (Customize).
         public void Refresh()
         {
-            bool bot = !rookie || (Profile.Character == "bot" && robot);
+            if (remote) return;
+            Apply(Profile.Character == "bot", Profile.Equipped("paint"), Profile.Equipped("blaster"), Profile.Equipped("flame"));
+        }
+
+        public void Apply(bool useBot, Item paintItem, Item blasterItem, Item flameItem)
+        {
+            bool bot = !rookie || (useBot && robot);
             if (rookie) rookie.SetActive(!bot);
             if (robot) robot.SetActive(bot);
-            var paint = Profile.Equipped("paint").color; var gun = Profile.Equipped("blaster").color;
-            var fl = Profile.Equipped("flame"); var flame = Profile.RainbowFlame ? new Color(1f, .4f, .8f) : fl.color;
-            if (bot && robot) robot.GetComponent<BotRig>()?.SetLook(paint, gun, flame, Profile.RainbowFlame);
-            else if (rookie) rookie.GetComponent<RookieRig>()?.SetLook(paint, gun, flame, Profile.RainbowFlame);
+            var paint = paintItem != null ? paintItem.color : new Color(.55f, .68f, .38f);
+            var gun = blasterItem != null ? blasterItem.color : Color.white;
+            bool rainbow = flameItem != null && flameItem.id == "f_rainbow";
+            var flame = rainbow ? new Color(1f, .4f, .8f) : flameItem != null ? flameItem.color : new Color(1f, .55f, .15f);
+            if (bot && robot) robot.GetComponent<BotRig>()?.SetLook(paint, gun, flame, rainbow);
+            else if (rookie) rookie.GetComponent<RookieRig>()?.SetLook(paint, gun, flame, rainbow);
         }
 
         void Update()

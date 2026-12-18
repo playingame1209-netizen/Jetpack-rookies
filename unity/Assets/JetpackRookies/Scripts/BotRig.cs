@@ -11,7 +11,7 @@ namespace JetpackRookies
         public float height = 2.15f;
         public Color tint = Color.clear;       // clear = pick a random paint job
 
-        static readonly Color[] PAINT = {
+        public static readonly Color[] PAINT = {
             new Color(1f,.45f,.4f), new Color(.45f,.75f,1f), new Color(.55f,1f,.55f), new Color(1f,.85f,.35f),
             new Color(.85f,.55f,1f), new Color(1f,.65f,.3f), new Color(.4f,1f,.9f), new Color(1f,.6f,.85f) };
 

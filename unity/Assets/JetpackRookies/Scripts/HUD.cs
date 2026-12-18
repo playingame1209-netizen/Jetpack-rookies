@@ -271,13 +271,28 @@ namespace JetpackRookies
             }
 
             if (player.Dead && endText == null) Outlined(new Rect(0, H * .55f, W, 50 * s), "Respawning...", center, Color.white);
+            // online: room code, player count, leave
+            var om = OnlineManager.I;
+            if (om && om.InSession)
+            {
+                string info = (om.IsPrivate ? "ROOM " + om.Code + "   " : "ONLINE   ") + om.PlayerCount + "/" + OnlineManager.MaxPlayers + " players";
+                Outlined(new Rect(20 * s, 118 * s, 420 * s, 26 * s), info, tiny, new Color(.6f, 1f, .7f));
+                if (endText == null && (touchUI || Cursor.lockState != CursorLockMode.Locked) && UiKit.Button(new Rect(W - 150 * s, 140 * s, 130 * s, 44 * s), "LEAVE", new Color(.85f, .3f, .3f), 18, round)) om.Leave();
+            }
             if (endText != null)
             {
                 Box(new Rect(0, 0, W, H), new Color(0, 0, 0, .6f));
                 Outlined(new Rect(0, H * .12f, W, H * .5f), endText, big, Color.white);
                 float bw = 260 * s, bh = 74 * s, y = H * .7f;
-                if (UiKit.Button(new Rect(W / 2 - bw - 14 * s, y, bw, bh), "PLAY AGAIN", new Color(1f, .78f, .15f), 30, round)) gm.Restart();
-                if (UiKit.Button(new Rect(W / 2 + 14 * s, y, bw, bh), "LOBBY", new Color(.3f, .62f, 1f), 30, round)) gm.ToLobby();
+                if (om && om.InSession)
+                {
+                    if (UiKit.Button(new Rect(W / 2 - bw / 2, y, bw, bh), "LEAVE MATCH", new Color(.3f, .62f, 1f), 28, round)) om.Leave();
+                }
+                else
+                {
+                    if (UiKit.Button(new Rect(W / 2 - bw - 14 * s, y, bw, bh), "PLAY AGAIN", new Color(1f, .78f, .15f), 30, round)) gm.Restart();
+                    if (UiKit.Button(new Rect(W / 2 + 14 * s, y, bw, bh), "LOBBY", new Color(.3f, .62f, 1f), 30, round)) gm.ToLobby();
+                }
             }
             else if (!touchUI && Cursor.lockState != CursorLockMode.Locked && !player.Dead)
                 Outlined(new Rect(0, H * .62f, W, 50 * s), "Click to play  -  WASD move, Space jetpack, Right click aim, 1-4 / Q weapons, G grenade, R reload", center, Color.white);
