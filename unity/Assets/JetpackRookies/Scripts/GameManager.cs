@@ -17,6 +17,9 @@ namespace JetpackRookies
         public GameObject botPrefab;          // a Soldier with BotBrain (+ RookieRig model)
         public Transform[] spawnPoints;
         public Vector3 arenaCenter; public float arenaRadius = 30f;
+        public Transform lobbySpot;           // where the character stands in the lobby
+        public static bool SkipLobby;         // set before reloading to go straight into a match
+        public bool InLobby { get; private set; }
 
         [Header("Rules")]
         public GameMode mode = GameMode.FreeForAll;
@@ -45,8 +48,28 @@ namespace JetpackRookies
 
         void Start()
         {
+            Profile.ApplyGraphics(); AudioListener.volume = Profile.Volume;
+            ffaBots = Profile.Bots;
             Soldiers.Clear();
-            if (player) { player.team = mode == GameMode.Survival ? 1 : 0; Soldiers.Add(player); Spawn(player); }
+            if (player) { Soldiers.Add(player); player.displayName = Profile.Name; }
+            if (!SkipLobby && GetComponent<Lobby>()) EnterLobby(); else BeginMatch();
+            SkipLobby = false;
+        }
+
+        void EnterLobby()
+        {
+            InLobby = true; Cursor.lockState = CursorLockMode.None;
+            if (!player) return;
+            Vector3 p = lobbySpot ? lobbySpot.position : RandomPoint();
+            var outward = p - arenaCenter; outward.y = 0; float yaw = outward.sqrMagnitude > .01f ? Mathf.Atan2(outward.x, outward.z) * Mathf.Rad2Deg : 0;
+            player.Respawn(p + Vector3.up * .2f, yaw); player.GetComponent<PlayerBrain>()?.SetYaw(yaw);
+        }
+
+        /// Starts the match in the current arena (called by the lobby's PLAY button, or straight away after "Play again").
+        public void BeginMatch()
+        {
+            InLobby = false;
+            if (player) { player.team = mode == GameMode.Survival ? 1 : 0; player.displayName = Profile.Name; Spawn(player); }
             Lives = survivalLives; TimeLeft = matchSeconds;
             if (mode == GameMode.FreeForAll) for (int i = 0; i < ffaBots; i++) Spawn(MakeBot(0, BotName(i)));
             else StartCoroutine(Waves());
@@ -58,7 +81,9 @@ namespace JetpackRookies
         Soldier MakeBot(int team, string name)
         {
             var go = Instantiate(botPrefab); var s = go.GetComponent<Soldier>();
-            s.team = team; s.displayName = name; go.name = "Bot " + name; Soldiers.Add(s); return s;
+            s.team = team; s.displayName = name; go.name = "Bot " + name; Soldiers.Add(s);
+            var bb = go.GetComponent<BotBrain>(); if (bb) bb.skill = Profile.BotSkill;
+            return s;
         }
 
         public Vector3 RandomPoint()
@@ -80,7 +105,9 @@ namespace JetpackRookies
                     if (d > bestD) { bestD = d; best = p.position; }
                 }
             var look = arenaCenter - best; look.y = 0;
-            s.Respawn(best + Vector3.up * .2f, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg);
+            float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
+            s.Respawn(best + Vector3.up * .2f, yaw);
+            if (s == player) player.GetComponent<PlayerBrain>()?.SetYaw(yaw);
         }
 
         IEnumerator RespawnLater(Soldier s, float t) { yield return new WaitForSeconds(t); if (!Over && s) Spawn(s); }
@@ -133,7 +160,7 @@ namespace JetpackRookies
 
         void Update()
         {
-            if (Over) return;
+            if (Over || InLobby) return;
             if (mode == GameMode.FreeForAll)
             {
                 TimeLeft -= Time.deltaTime;
@@ -145,7 +172,7 @@ namespace JetpackRookies
         {
             matchXp += xp; matchCoins += coins; Coins += coins;
             int x = Xp + xp, l = Level;
-            while (x >= XpNeed(l)) { x -= XpNeed(l); l++; HUD.I?.Banner("LEVEL " + l + "!"); }
+            while (x >= XpNeed(l)) { x -= XpNeed(l); l++; Profile.Gems += 5; HUD.I?.Banner("LEVEL " + l + "!  +5 GEMS"); }
             Xp = x; Level = l; PlayerPrefs.Save();
         }
 
@@ -166,8 +193,11 @@ namespace JetpackRookies
             HUD.I?.ShowEnd(OverText);
         }
 
-        public void Restart() => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
-        public void SwitchMode() { mode = mode == GameMode.FreeForAll ? GameMode.Survival : GameMode.FreeForAll; PlayerPrefs.SetInt("jr_mode", (int)mode); Restart(); }
+        public void Restart() { SkipLobby = true; Reload(); }
+        public void ToLobby() { SkipLobby = false; Reload(); }
+        static void Reload() => UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+        public void SetMode(GameMode m) { mode = m; PlayerPrefs.SetInt("jr_mode", (int)m); PlayerPrefs.Save(); }
+        public void SwitchMode() { SetMode(mode == GameMode.FreeForAll ? GameMode.Survival : GameMode.FreeForAll); Restart(); }
         void OnEnable() { if (PlayerPrefs.HasKey("jr_mode")) mode = (GameMode)PlayerPrefs.GetInt("jr_mode"); }
     }
 }

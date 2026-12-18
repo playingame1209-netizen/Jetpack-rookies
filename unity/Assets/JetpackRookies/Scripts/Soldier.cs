@@ -8,7 +8,8 @@ namespace JetpackRookies
         public Vector2 move;      // x = strafe, y = forward, each -1..1
         public float yaw;         // degrees, world
         public float pitch;       // degrees, + looks up
-        public bool jet, fire, grenade, reload;
+        public bool jet, fire, grenade, reload, aim;
+        public int slot;          // 1..4 = switch to that weapon, 0 = keep
     }
 
     public enum WeaponId { Rifle, SMG, Shotgun, Sniper }
@@ -56,6 +57,11 @@ namespace JetpackRookies
         public WeaponDef Weapon { get; private set; }
         public int Mag { get; private set; }
         public bool Reloading => reloadT > 0;
+        public bool Aiming { get; private set; }
+        public Transform muzzle;         // set by the character rig to the tip of the visible blaster
+        public bool fullLoadout;         // the player carries all four weapons
+        readonly int[] mags = new int[4];
+        public int MagOf(WeaponId id) => id == Weapon.id ? Mag : mags[(int)id];
         public float HurtFlash { get; private set; }
         public float ShotFlash { get; private set; }
         public int Kills, Deaths, Grenades = 2;
@@ -74,13 +80,22 @@ namespace JetpackRookies
 
         void Awake() { cc = GetComponent<CharacterController>(); Hp = maxHp; SetWeapon(WeaponId.Rifle); }
 
-        public void SetWeapon(WeaponId id) { Weapon = WeaponDef.Get(id); Mag = Weapon.magSize; reloadT = 0; }
+        public void SetWeapon(WeaponId id) { Weapon = WeaponDef.Get(id); Mag = Weapon.magSize; reloadT = 0; for (int k = 0; k < 4; k++) mags[k] = WeaponDef.Get((WeaponId)k).magSize; }
+
+        /// Weapon slots: keeps each gun's ammo when you swap.
+        public void SwitchTo(WeaponId id)
+        {
+            if (Weapon != null && Weapon.id == id) return;
+            if (Weapon != null) mags[(int)Weapon.id] = Mag;
+            Weapon = WeaponDef.Get(id); Mag = mags[(int)id]; reloadT = 0; fireT = .25f;
+            if (isPlayer) Effects.Play("kweapon_change", transform.position, .5f);
+        }
 
         public void Respawn(Vector3 pos, float yaw)
         {
             cc.enabled = false; transform.position = pos; cc.enabled = true;
             vel = Vector3.zero; Hp = maxHp; Fuel01 = 1; Dead = false; Yaw = yaw; Pitch = 0; Grenades = 2; LastHitBy = null;
-            SetWeapon(isPlayer ? WeaponId.Rifle : (WeaponId)Random.Range(0, 4));
+            SetWeapon(isPlayer ? WeaponId.Rifle : (WeaponId)Random.Range(0, 4)); fullLoadout = isPlayer;
             gameObject.SetActive(true);
         }
 
@@ -89,6 +104,8 @@ namespace JetpackRookies
             HurtFlash = Mathf.Max(0, HurtFlash - Time.deltaTime); ShotFlash = Mathf.Max(0, ShotFlash - Time.deltaTime);
             if (Dead || brain == null) return;
             var inp = brain();
+            Aiming = inp.aim;
+            if (inp.slot >= 1 && inp.slot <= 4 && fullLoadout) SwitchTo((WeaponId)(inp.slot - 1));
             Yaw = inp.yaw; Pitch = Mathf.Clamp(inp.pitch, -70, 70);
             transform.rotation = Quaternion.Euler(0, Yaw, 0);
 
@@ -96,8 +113,9 @@ namespace JetpackRookies
             Vector3 wish = transform.right * inp.move.x + transform.forward * inp.move.y;
             if (wish.sqrMagnitude > 1) wish.Normalize();
             float k = Grounded ? 14f : airControl;
-            vel.x = Mathf.Lerp(vel.x, wish.x * runSpeed, Mathf.Min(1, k * Time.deltaTime));
-            vel.z = Mathf.Lerp(vel.z, wish.z * runSpeed, Mathf.Min(1, k * Time.deltaTime));
+            float spd = runSpeed * (Aiming ? .7f : 1f);
+            vel.x = Mathf.Lerp(vel.x, wish.x * spd, Mathf.Min(1, k * Time.deltaTime));
+            vel.z = Mathf.Lerp(vel.z, wish.z * spd, Mathf.Min(1, k * Time.deltaTime));
             Jetting = inp.jet && Fuel01 > 0;
             if (Jetting) { vel.y += jetForce * Time.deltaTime; Fuel01 = Mathf.Max(0, Fuel01 - Time.deltaTime / fuelSeconds); }
             else if (Grounded) Fuel01 = Mathf.Min(1, Fuel01 + Time.deltaTime / fuelRegenGround);
@@ -126,24 +144,37 @@ namespace JetpackRookies
             Mag--; fireT = Weapon.fireDelay; ShotFlash = .05f;
             Vector3 origin = isPlayer && Camera.main ? Camera.main.transform.position : EyePos;
             Vector3 baseDir = isPlayer && Camera.main ? Camera.main.transform.forward : AimDir;
+            Vector3 mz = muzzle && muzzle.gameObject.activeInHierarchy ? muzzle.position : EyePos + transform.right * .3f + AimDir * .8f;
+            float spread = Weapon.spread * (Aiming ? .35f : 1f) * (Grounded ? 1f : 1.3f);
+            bool hitSomeone = false, headHit = false;
             for (int i = 0; i < Weapon.pellets; i++)
             {
-                Vector3 dir = Quaternion.Euler(Random.Range(-Weapon.spread, Weapon.spread), Random.Range(-Weapon.spread, Weapon.spread), 0) * baseDir;
+                Vector3 dir = Quaternion.Euler(Random.Range(-spread, spread), Random.Range(-spread, spread), 0) * baseDir;
                 Vector3 end = origin + dir * Weapon.range;
                 if (Physics.Raycast(origin + dir * .5f, dir, out var hit, Weapon.range, ~0, QueryTriggerInteraction.Ignore))
                 {
                     end = hit.point;
                     var target = hit.collider.GetComponentInParent<Soldier>();
-                    if (target && target != this)
+                    if (target == this) { end = origin + dir * Weapon.range; }
+                    else if (target)
                     {
                         bool head = hit.point.y > target.transform.position.y + 1.75f;
                         float dmg = Weapon.damage * (head ? 1.8f : 1f) * (Weapon.id == WeaponId.Shotgun && hit.distance > 15 ? .5f : 1f);
+                        if (IsEnemy(target) && !target.Dead) { hitSomeone = true; headHit |= head; }
                         target.TakeDamage(dmg, this, Weapon.name, head, dir * 2f);
+                        Effects.Impact(hit.point, hit.normal, true);
                     }
+                    else Effects.Impact(hit.point, hit.normal, false);
                 }
-                Effects.Tracer(EyePos + transform.right * .3f, end);
+                Effects.Tracer(mz, end, isPlayer);
             }
-            Effects.Play(Weapon.id == WeaponId.SMG ? "smg" : Weapon.id == WeaponId.Shotgun ? "shotgun" : Weapon.id == WeaponId.Sniper ? "sniper" : "rifle", transform.position, .8f);
+            Effects.Muzzle(mz, baseDir, isPlayer);
+            if (isPlayer)
+            {
+                CameraRig.Kick(Weapon.id == WeaponId.Sniper ? 3.2f : Weapon.id == WeaponId.Shotgun ? 2.6f : Weapon.id == WeaponId.SMG ? .45f : .7f);
+                if (hitSomeone) HUD.I?.HitMarker(headHit);
+            }
+            Effects.Play(Weapon.id == WeaponId.SMG ? "smg" : Weapon.id == WeaponId.Shotgun ? "shotgun" : Weapon.id == WeaponId.Sniper ? "sniper" : "rifle", transform.position, isPlayer ? .8f : .45f);
         }
 
         void ThrowGrenade()

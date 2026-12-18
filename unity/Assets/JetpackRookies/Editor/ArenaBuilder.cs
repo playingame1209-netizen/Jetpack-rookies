@@ -47,6 +47,8 @@ namespace JetpackRookies.EditorTools
         public static void Build() => BuildScene(true);
         [MenuItem("Jetpack Rookies/Build Arena (Classic Fortress)")]
         public static void BuildClassic() => BuildScene(false);
+        [MenuItem("Jetpack Rookies/Build Both Arenas")]
+        public static void BuildBoth() { BuildScene(false); BuildScene(true); }
 
         static void BuildScene(bool islands)
         {
@@ -78,6 +80,11 @@ namespace JetpackRookies.EditorTools
             var prefab = PrefabUtility.SaveAsPrefabAsset(botGo, ROOT + "/Prefabs/Bot.prefab");
             Object.DestroyImmediate(botGo);
             var player = MakeSoldier("Player", model, true);
+            // the player can switch between the Rookie and a Bolt Bot in Customize
+            var look = player.AddComponent<PlayerLook>();
+            look.rookie = player.transform.Find("Rookie")?.gameObject;
+            var botModel = AddRobot(player, player.GetComponent<Soldier>());
+            look.robot = botModel; if (look.rookie && botModel) botModel.SetActive(false);
             player.transform.position = spawns[0].position;
 
             // --- camera, HUD, game manager ---
@@ -93,11 +100,16 @@ namespace JetpackRookies.EditorTools
             var gm = gmGo.AddComponent<GameManager>(); gm.player = player.GetComponent<Soldier>(); gm.botPrefab = prefab;
             gm.spawnPoints = spawns.ToArray(); gm.arenaCenter = Vector3.zero; gm.arenaRadius = islands ? 46 : 40;
             var hud = gmGo.AddComponent<HUD>(); hud.player = gm.player;
+            gmGo.AddComponent<Lobby>(); gm.lobbySpot = spawns[0];
 
-            string scenePath = ROOT + "/Arena.unity";
+            string scenePath = ROOT + (islands ? "/SkyIslands.unity" : "/Fortress.unity");
             EditorSceneManager.SaveScene(scene, scenePath);
+            // build list: Sky Islands first (the start scene), then Fortress; the old single Arena scene is dropped
             var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            if (!list.Exists(s => s.path == scenePath)) { list.Insert(0, new EditorBuildSettingsScene(scenePath, true)); EditorBuildSettings.scenes = list.ToArray(); }
+            list.RemoveAll(e => e.path == ROOT + "/Arena.unity" || e.path == scenePath);
+            if (islands) list.Insert(0, new EditorBuildSettingsScene(scenePath, true));
+            else list.Insert(Mathf.Min(1, list.Count), new EditorBuildSettingsScene(scenePath, true));
+            EditorBuildSettings.scenes = list.ToArray();
             AssetDatabase.SaveAssets();
             Debug.Log("Jetpack Rookies: " + (islands ? "Sky Islands" : "Classic Fortress") + " arena built. Press Play. (M switches Free-for-all / Survival.)");
         }
@@ -324,6 +336,17 @@ namespace JetpackRookies.EditorTools
             var vol = new GameObject("ToyLook").AddComponent<Volume>(); vol.isGlobal = true; vol.sharedProfile = vp;
         }
 
+        static GameObject AddRobot(GameObject go, Soldier s)
+        {
+            var robot = AssetDatabase.LoadAssetAtPath<GameObject>(KROOT + "k-character.glb"); if (!robot) return null;
+            var m = (GameObject)PrefabUtility.InstantiatePrefab(robot); m.name = "BoltBot"; m.transform.SetParent(go.transform, false);
+            foreach (var col in m.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
+            var br = m.AddComponent<BotRig>(); br.soldier = s;
+            br.blaster = AssetDatabase.LoadAssetAtPath<GameObject>(KROOT + "k-blaster.glb");
+            br.repeater = AssetDatabase.LoadAssetAtPath<GameObject>(KROOT + "k-blaster-repeater.glb");
+            return m;
+        }
+
         static GameObject MakeSoldier(string name, GameObject model, bool isPlayer)
         {
             var go = new GameObject(name);
@@ -333,13 +356,7 @@ namespace JetpackRookies.EditorTools
             var robot = AssetDatabase.LoadAssetAtPath<GameObject>(KROOT + "k-character.glb");
             var blaster = AssetDatabase.LoadAssetAtPath<GameObject>(KROOT + "k-blaster.glb");
             var repeater = AssetDatabase.LoadAssetAtPath<GameObject>(KROOT + "k-blaster-repeater.glb");
-            if (!model && robot)
-            {
-                var m = (GameObject)PrefabUtility.InstantiatePrefab(robot); m.name = "BoltBot"; m.transform.SetParent(go.transform, false);
-                foreach (var col in m.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(col);
-                var br = m.AddComponent<BotRig>(); br.soldier = s; br.blaster = blaster; br.repeater = repeater;
-                if (isPlayer) br.tint = new Color(1f, .82f, .2f);
-            }
+            if (!model && robot) AddRobot(go, s);
             else if (model)
             {
                 var m = (GameObject)PrefabUtility.InstantiatePrefab(model); m.name = "Rookie"; m.transform.SetParent(go.transform, false);

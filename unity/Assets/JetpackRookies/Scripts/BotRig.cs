@@ -18,6 +18,7 @@ namespace JetpackRookies
         Transform legL, legR, torso, armL, armR, antenna, gunPivot, flameL, flameR;
         Quaternion rLL, rLR, rT, rAL, rAR, rAn; Vector3 torso0;
         GameObject gunA, gunB; float walk, airTime, land; int shown = -1;
+        Renderer[] body; Color gunTint = Color.white, flameCol = new Color(1f, .6f, .15f); bool rainbow, started;
 
         Transform Find(string n) { foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == n) return t; return null; }
 
@@ -44,8 +45,7 @@ namespace JetpackRookies
 
             // paint job (multiplies the colour atlas, so the face and details stay readable)
             if (tint.a == 0) tint = PAINT[Random.Range(0, PAINT.Length)];
-            var mpb = new MaterialPropertyBlock(); var c = Color.Lerp(Color.white, tint, .65f);
-            foreach (var r in GetComponentsInChildren<Renderer>()) { r.GetPropertyBlock(mpb); mpb.SetColor("baseColorFactor", c); mpb.SetColor("_BaseColor", c); r.SetPropertyBlock(mpb); }
+            body = GetComponentsInChildren<Renderer>();
 
             var parentForGear = torso ? torso : transform;
             // jetpack: two tanks on the back with flames that light up while jetting
@@ -61,6 +61,37 @@ namespace JetpackRookies
             gunPivot.position = transform.TransformPoint(new Vector3(.12f, .42f, .42f));
             gunA = Gun(blaster, .8f); gunB = Gun(repeater, .9f);
             root.rotation = rootRot;
+            started = true; ApplyLook();
+        }
+
+        /// Paint, blaster skin and flame colour (the player's cosmetics; bots keep a random paint job).
+        public void SetLook(Color paint, Color gun, Color flame, bool rainbowFlame)
+        {
+            tint = paint; gunTint = gun; flameCol = flame; rainbow = rainbowFlame;
+            if (started) ApplyLook();
+        }
+
+        static void Tint(Renderer[] rs, Color c)
+        {
+            if (rs == null) return; var mpb = new MaterialPropertyBlock();
+            foreach (var r in rs) { if (!r) continue; r.GetPropertyBlock(mpb); mpb.SetColor("baseColorFactor", c); mpb.SetColor("_BaseColor", c); r.SetPropertyBlock(mpb); }
+        }
+
+        void ApplyLook()
+        {
+            Tint(body, Color.Lerp(Color.white, tint, .65f));
+            var gc = Color.Lerp(Color.white, gunTint, .75f);
+            if (gunA) Tint(gunA.GetComponentsInChildren<Renderer>(true), gc); if (gunB) Tint(gunB.GetComponentsInChildren<Renderer>(true), gc);
+            SetFlame(flameCol);
+        }
+
+        void SetFlame(Color c)
+        {
+            foreach (var f in new[] { flameL, flameR })
+            {
+                if (!f) continue; var m = f.GetComponent<Renderer>().material;
+                m.SetColor("_BaseColor", c); m.SetColor("_EmissionColor", c * 4f);
+            }
         }
 
         GameObject Gun(GameObject src, float len)
@@ -74,6 +105,9 @@ namespace JetpackRookies
             float k = len / Mathf.Max(.001f, b.size.z); g.transform.localScale = Vector3.one * k;   // len in metres
             b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
             g.transform.position += gunPivot.position - b.center + gunPivot.forward * b.extents.z * .3f;   // grip near the hands, barrel forward
+            b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+            var mz = new GameObject("Muzzle").transform; mz.SetParent(g.transform, false);
+            mz.position = b.center + gunPivot.forward * b.extents.z + Vector3.up * b.extents.y * .25f;
             return g;
         }
 
@@ -118,7 +152,12 @@ namespace JetpackRookies
             if (gunPivot) gunPivot.localRotation = Quaternion.Slerp(gunPivot.localRotation, Quaternion.Euler(-pitch - lean - kick, 0, 0), K(25));
 
             int want = s.Weapon == null ? 0 : (s.Weapon.id == WeaponId.SMG || s.Weapon.id == WeaponId.Shotgun) ? 1 : 0;
-            if (want != shown) { shown = want; if (gunA) gunA.SetActive(want == 0 || !gunB); if (gunB) gunB.SetActive(want == 1); }
+            if (want != shown)
+            {
+                shown = want; if (gunA) gunA.SetActive(want == 0 || !gunB); if (gunB) gunB.SetActive(want == 1);
+                var g = want == 1 && gunB ? gunB : gunA; if (g) s.muzzle = g.transform.Find("Muzzle");
+            }
+            if (rainbow && s.Jetting) SetFlame(Color.HSVToRGB(Time.time * .8f % 1f, .8f, 1f));
 
             float f = s.Jetting ? 1f + Mathf.Abs(Mathf.Sin(t * 28)) * .5f : 0f;
             if (flameL) { flameL.gameObject.SetActive(f > 0); flameL.localScale = new Vector3(.7f, 1.4f * f, .7f); }

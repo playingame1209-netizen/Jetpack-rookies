@@ -7,7 +7,6 @@ namespace JetpackRookies
     public static class Effects
     {
         static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
-        static Material lineMat;
 
         public static Material Mat(Color c, float smooth = .25f)
         {
@@ -26,15 +25,59 @@ namespace JetpackRookies
             if (clip) AudioSource.PlayClipAtPoint(clip, pos, vol);
         }
 
-        public static void Tracer(Vector3 a, Vector3 b)
+        static Material tracerMat, tracerMatBot, flashMat;
+        static Material Glow(Color hdr)
+        {
+            var m = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            m.SetColor("_BaseColor", hdr); m.color = hdr; return m;
+        }
+
+        /// Bright shot streak (HDR colour so the bloom makes it glow), thinner towards the target.
+        public static void Tracer(Vector3 a, Vector3 b, bool bright = false)
         {
             var go = new GameObject("Tracer");
             var lr = go.AddComponent<LineRenderer>();
-            if (!lineMat) lineMat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default")) { color = new Color(1f, .88f, .5f) };
-            lr.sharedMaterial = lineMat; lr.positionCount = 2; lr.SetPosition(0, a); lr.SetPosition(1, b);
-            lr.startWidth = lr.endWidth = .04f; lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            Object.Destroy(go, .06f);
+            if (!tracerMat) tracerMat = Glow(new Color(3f, 2.3f, 1.1f));
+            if (!tracerMatBot) tracerMatBot = Glow(new Color(2.2f, 1.3f, 1.3f));
+            lr.sharedMaterial = bright ? tracerMat : tracerMatBot; lr.positionCount = 2; lr.SetPosition(0, a); lr.SetPosition(1, b);
+            lr.startWidth = bright ? .07f : .05f; lr.endWidth = .015f; lr.numCapVertices = 2;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Object.Destroy(go, .07f);
         }
+
+        /// Muzzle flash: a quick glowing burst at the gun tip, plus a flash of light for the player's own shots.
+        public static void Muzzle(Vector3 p, Vector3 dir, bool withLight)
+        {
+            if (!flashMat) flashMat = Glow(new Color(4f, 2.6f, .9f));
+            var g = GameObject.CreatePrimitive(PrimitiveType.Sphere); Object.Destroy(g.GetComponent<Collider>());
+            g.name = "MuzzleFlash"; g.transform.position = p + dir * .12f; g.transform.rotation = Quaternion.LookRotation(dir);
+            g.transform.localScale = new Vector3(.22f, .22f, .45f) * Random.Range(.8f, 1.2f);
+            var r = g.GetComponent<Renderer>(); r.sharedMaterial = flashMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Object.Destroy(g, .045f);
+            if (withLight)
+            {
+                var lg = new GameObject("MuzzleLight"); lg.transform.position = p;
+                var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, .75f, .4f); l.intensity = 4f; l.range = 5f;
+                Object.Destroy(lg, .05f);
+            }
+        }
+
+        /// Sparks where a shot lands: white-yellow on walls, red-orange when it hits someone.
+        public static void Impact(Vector3 p, Vector3 normal, bool flesh)
+        {
+            var c = flesh ? new Color(1f, .35f, .25f) : new Color(1f, .9f, .55f);
+            for (int i = 0; i < (flesh ? 4 : 3); i++)
+            {
+                var g = GameObject.CreatePrimitive(PrimitiveType.Cube); Object.Destroy(g.GetComponent<Collider>());
+                g.transform.position = p + normal * .05f; g.transform.localScale = Vector3.one * Random.Range(.05f, .1f);
+                g.transform.rotation = Random.rotation;
+                var r = g.GetComponent<Renderer>(); r.sharedMaterial = flesh ? (fleshMat ? fleshMat : fleshMat = Glow(new Color(2.2f, .6f, .4f))) : (sparkMat ? sparkMat : sparkMat = Glow(new Color(2.5f, 2f, 1f)));
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var rb = g.AddComponent<Rigidbody>(); rb.linearVelocity = (normal + Random.insideUnitSphere * .9f).normalized * Random.Range(3f, 6f); rb.useGravity = true;
+                g.AddComponent<Shrink>();
+            }
+        }
+        static Material fleshMat, sparkMat;
 
         public static void Puff(Vector3 p, Color c, int n, float size = .25f, float speed = 4f)
         {

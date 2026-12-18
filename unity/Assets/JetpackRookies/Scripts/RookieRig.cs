@@ -12,6 +12,7 @@ namespace JetpackRookies
         public bool victory;
         public GameObject gunModel, gunModel2;   // CC0 blasters (rifle/sniper, smg/shotgun); toy-block rifle if empty
         GameObject gA, gB; int shown = -1;
+        Color paint = Color.clear, gunTint = Color.white, flameCol = new Color(.4f, .9f, 1f); bool rainbow, started, looked;
 
         static readonly Dictionary<string, string[]> PARTS = new Dictionary<string, string[]>
         {
@@ -69,12 +70,14 @@ namespace JetpackRookies
             {
                 var rootT = transform.root; var rr = rootT.rotation; rootT.rotation = Quaternion.identity;
                 gA = Blaster(gunModel, gun, 1.05f); gB = Blaster(gunModel2, gun, 1.1f);
-                rootT.rotation = rr; return;
+                rootT.rotation = rr; started = true; if (looked) ApplyLook(); return;
             }
             Part(new Vector3(.14f, .18f, .75f), new Vector3(0, .05f, .25f), new Color(.17f, .18f, .2f));
             Part(new Vector3(.07f, .07f, .45f), new Vector3(0, .08f, .8f), new Color(.12f, .12f, .13f));
             Part(new Vector3(.1f, .22f, .12f), new Vector3(0, -.12f, .3f), new Color(.17f, .18f, .2f));
             Part(new Vector3(.12f, .16f, .3f), new Vector3(0, 0, -.2f), new Color(.42f, .29f, .16f));
+            var m0 = new GameObject("Muzzle").transform; m0.SetParent(gun, false); m0.localPosition = new Vector3(0, .08f, 1.05f); soldier.muzzle = m0;
+            started = true; if (looked) ApplyLook();
         }
 
         // Scales a blaster model so it is `len` metres long and lines it up with the arm (barrel along the gun's +Z).
@@ -90,7 +93,53 @@ namespace JetpackRookies
             var lb = B(); float lenLocal = len / Mathf.Max(.001f, gun.lossyScale.z);
             g.transform.localScale = Vector3.one * (lenLocal / Mathf.Max(.001f, lb.size.z));
             lb = B(); g.transform.localPosition -= new Vector3(lb.center.x, lb.center.y, lb.center.z - lb.extents.z * .45f);   // grip in the glove
+            lb = B();
+            var mz = new GameObject("Muzzle").transform; mz.SetParent(g.transform, false);
+            mz.position = gun.TransformPoint(new Vector3(lb.center.x, lb.center.y + lb.extents.y * .25f, lb.max.z));
             return g;
+        }
+
+        // ---- cosmetics: suit paint, blaster skin, jetpack glow ----
+        static readonly string[] SUIT = { "Helmet", "Vest", "Torso", "Backpack", "Shoulder", "UpperArm", "Forearm", "Leg_", "Pouch", "Belt", "Chest", "Body", "Strap" };
+        static readonly string[] SKIP = { "Eye", "Pupil", "Brow", "Mouth", "Glint", "Energy", "Glove", "Boot", "Ear", "Head" };
+        static bool IsSuit(string n)
+        {
+            foreach (var k in SKIP) if (n.Contains(k) && !n.StartsWith("Helmet")) return false;
+            foreach (var k in SUIT) if (n.Contains(k)) return true;
+            return false;
+        }
+        static void Tint(Renderer r, Color c)
+        {
+            var mpb = new MaterialPropertyBlock(); r.GetPropertyBlock(mpb);
+            mpb.SetColor("baseColorFactor", c); mpb.SetColor("_BaseColor", c); r.SetPropertyBlock(mpb);
+        }
+        public void SetLook(Color suit, Color gun, Color flame, bool rainbowFlame)
+        {
+            paint = suit; gunTint = gun; flameCol = flame; rainbow = rainbowFlame; looked = true;
+            if (started) ApplyLook();
+        }
+        void ApplyLook()
+        {
+            var suit = Color.Lerp(Color.white, paint, .7f);
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (gA && r.transform.IsChildOf(gA.transform) || gB && r.transform.IsChildOf(gB.transform)) { Tint(r, Color.Lerp(Color.white, gunTint, .75f)); continue; }
+                if (paint.a > 0 && IsSuit(r.gameObject.name)) Tint(r, suit);
+            }
+            SetGlow(flameCol);
+        }
+        void SetGlow(Color c)
+        {
+            foreach (var t in new[] { energyL, energyR })
+            {
+                if (!t) continue;
+                foreach (var r in t.GetComponentsInChildren<Renderer>())
+                {
+                    var mpb = new MaterialPropertyBlock(); r.GetPropertyBlock(mpb);
+                    mpb.SetColor("baseColorFactor", c); mpb.SetColor("_BaseColor", c); mpb.SetColor("emissiveFactor", c * 2f); mpb.SetColor("_EmissionColor", c * 2f);
+                    r.SetPropertyBlock(mpb);
+                }
+            }
         }
 
         static float E(float cur, float target, float k) => Mathf.Lerp(cur, target, 1 - Mathf.Exp(-k * Time.deltaTime * 60f));
@@ -150,8 +199,13 @@ namespace JetpackRookies
             if (gA)
             {
                 int want = s.Weapon != null && (s.Weapon.id == WeaponId.SMG || s.Weapon.id == WeaponId.Shotgun) && gB ? 1 : 0;
-                if (want != shown) { shown = want; gA.SetActive(want == 0); if (gB) gB.SetActive(want == 1); }
+                if (want != shown)
+                {
+                    shown = want; gA.SetActive(want == 0); if (gB) gB.SetActive(want == 1);
+                    var g = want == 1 && gB ? gB : gA; s.muzzle = g.transform.Find("Muzzle");
+                }
             }
+            if (rainbow) SetGlow(Color.HSVToRGB(Time.time * .8f % 1f, .8f, 1f));
             bool jet = s.Jetting;
             float pulse = jet ? 1 + Mathf.Abs(Mathf.Sin(t * 16)) * .35f : 1;
             if (energyL) energyL.localScale = new Vector3(energyL.localScale.x, pulse, energyL.localScale.z);
