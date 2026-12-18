@@ -13,8 +13,9 @@ namespace JetpackRookies
         string shopKind = "paint", toast; float toastT;
         Vector2 scroll;
         Texture2D circle;
-        static readonly string[] Arenas = { "SkyIslands", "Fortress" };
-        static readonly string[] ArenaNames = { "SKY ISLANDS", "FORTRESS" };
+        static readonly string[] Arenas = { "SkyIslands", "LavaKeep", "JungleOutpost", "FrostFort", "Fortress" };
+        static readonly string[] ArenaNames = { "SKY ISLANDS", "LAVA SKULL KEEP", "JUNGLE OUTPOST", "FROST FORTRESS", "CLASSIC FORTRESS" };
+        static readonly GameMode[] ModeOrder = { GameMode.FreeForAll, GameMode.TeamBattle, GameMode.Survival };
         static readonly string[] Tips = {
             "Tip: hold JET to fly - fuel refills on the ground.",
             "Tip: headshots do almost double damage.",
@@ -103,26 +104,39 @@ namespace JetpackRookies
             if (UiKit.Button(new Rect(x, y, w, 70 * s), "SHOP", new Color(.95f, .4f, .6f), 26)) page = Page.Shop; y += 86 * s;
             if (UiKit.Button(new Rect(x, y, w, 70 * s), "SETTINGS", new Color(.45f, .5f, .62f), 26)) page = Page.Settings;
 
-            var p = new Rect(W - 390 * s, 100 * s, 370 * s, 500 * s); UiKit.Panel(p, Navy);
+            var p = new Rect(W - 390 * s, 96 * s, 370 * s, 548 * s); UiKit.Panel(p, Navy);
             float px = p.x + 18 * s, pw = p.width - 36 * s, py = p.y + 14 * s;
             UiKit.Text(new Rect(px, py, pw, 40 * s), "MATCH", 30, Yellow); py += 50 * s;
 
             UiKit.Text(new Rect(px, py, pw, 26 * s), "MODE", 18, new Color(1, 1, 1, .7f), TextAnchor.MiddleLeft); py += 28 * s;
-            int m = UiKit.Choice(new Rect(px, py, pw, 56 * s), new[] { "FREE-FOR-ALL", "SURVIVAL" }, (int)gm.mode, Yellow, 19);
-            if (m != (int)gm.mode) gm.SetMode((GameMode)m); py += 70 * s;
+            int mi = System.Array.IndexOf(ModeOrder, gm.mode);
+            int m = UiKit.Choice(new Rect(px, py, pw, 56 * s), new[] { "FREE\nFOR ALL", "TEAM\nBATTLE", "SURVIVAL" }, mi, Yellow, 16);
+            if (m != mi) gm.SetMode(ModeOrder[m]); py += 70 * s;
 
             int cur = System.Array.IndexOf(Arenas, SceneManager.GetActiveScene().name);
             int avail = 0; foreach (var a in Arenas) if (Application.CanStreamedLevelBeLoaded(a)) avail++;
             if (avail > 1)
             {
+                // arena picker: < name > (loads that arena's lobby)
                 UiKit.Text(new Rect(px, py, pw, 26 * s), "ARENA", 18, new Color(1, 1, 1, .7f), TextAnchor.MiddleLeft); py += 28 * s;
-                int a = UiKit.Choice(new Rect(px, py, pw, 56 * s), ArenaNames, cur, Yellow, 19);
-                if (a != cur && a >= 0 && Application.CanStreamedLevelBeLoaded(Arenas[a])) { GameManager.SkipLobby = false; SceneManager.LoadScene(Arenas[a]); }
+                int dir = 0;
+                if (UiKit.Button(new Rect(px, py, 56 * s, 56 * s), "<", Blue, 26)) dir = -1;
+                if (UiKit.Button(new Rect(px + pw - 56 * s, py, 56 * s, 56 * s), ">", Blue, 26)) dir = 1;
+                var nr = new Rect(px + 62 * s, py, pw - 124 * s, 56 * s); UiKit.Panel(nr, new Color(.22f, .26f, .36f, .95f));
+                UiKit.Text(nr, cur >= 0 ? ArenaNames[cur] : SceneManager.GetActiveScene().name.ToUpper(), 18, Yellow);
+                if (dir != 0)
+                    for (int k = 1; k <= Arenas.Length; k++)
+                    {
+                        int a = ((cur < 0 ? 0 : cur) + dir * k + Arenas.Length * 4) % Arenas.Length;
+                        if (Application.CanStreamedLevelBeLoaded(Arenas[a])) { GameManager.SkipLobby = false; SceneManager.LoadScene(Arenas[a]); break; }
+                    }
                 py += 70 * s;
+                if (gm.mode == GameMode.TeamBattle && (gm.blueSpawns == null || gm.blueSpawns.Length == 0))
+                { UiKit.Text(new Rect(px, py - 12 * s, pw, 22 * s), "Tip: team arenas have Blue & Red bases", 14, new Color(1, 1, 1, .6f)); }
             }
-            if (gm.mode == GameMode.FreeForAll)
+            if (gm.mode != GameMode.Survival)
             {
-                UiKit.Text(new Rect(px, py, pw, 26 * s), "BOTS", 18, new Color(1, 1, 1, .7f), TextAnchor.MiddleLeft); py += 28 * s;
+                UiKit.Text(new Rect(px, py, pw, 26 * s), gm.mode == GameMode.TeamBattle ? "PLAYERS (you + bots)" : "BOTS", 18, new Color(1, 1, 1, .7f), TextAnchor.MiddleLeft); py += 28 * s;
                 int[] counts = { 3, 5, 7 }; int bi = System.Array.IndexOf(counts, Profile.Bots); if (bi < 0) bi = 2;
                 int nb = UiKit.Choice(new Rect(px, py, pw, 56 * s), new[] { "3", "5", "7" }, bi, Yellow, 22);
                 if (nb != bi) { Profile.Bots = counts[nb]; gm.ffaBots = counts[nb]; }

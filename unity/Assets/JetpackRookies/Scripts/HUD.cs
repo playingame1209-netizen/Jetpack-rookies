@@ -155,15 +155,46 @@ namespace JetpackRookies
             string top = gm.mode == GameMode.Survival ? $"WAVE {gm.Wave}   ♥ {gm.Lives}" : $"{(int)(gm.TimeLeft / 60)}:{(int)(gm.TimeLeft % 60):00}";
             UiKit.Panel(new Rect(W / 2 - 120 * s, 12 * s, 240 * s, 46 * s), new Color(0, 0, 0, .45f), round);
             Outlined(new Rect(W / 2 - 120 * s, 12 * s, 240 * s, 46 * s), top, center, Color.white);
+            if (gm.mode == GameMode.TeamBattle)
+            {
+                // team score pills either side of the timer, with progress to the kill limit
+                var bl = new Rect(W / 2 - 250 * s, 12 * s, 122 * s, 46 * s); var rd = new Rect(W / 2 + 128 * s, 12 * s, 122 * s, 46 * s);
+                UiKit.Panel(bl, GameManager.BlueColor * .9f, round); UiKit.Panel(rd, GameManager.RedColor * .9f, round);
+                Outlined(bl, gm.BlueScore.ToString(), center, Color.white); Outlined(rd, gm.RedScore.ToString(), center, Color.white);
+                float lim = gm.teamKillLimit;
+                Box(new Rect(bl.x, bl.yMax + 3 * s, bl.width * Mathf.Clamp01(gm.BlueScore / lim), 4 * s), GameManager.BlueColor);
+                Box(new Rect(rd.xMax - rd.width * Mathf.Clamp01(gm.RedScore / lim), rd.yMax + 3 * s, rd.width * Mathf.Clamp01(gm.RedScore / lim), 4 * s), GameManager.RedColor);
+            }
             Outlined(new Rect(W / 2 - 200 * s, 58 * s, 400 * s, 28 * s), $"LVL {gm.Level}   ● {gm.Coins}", tiny, new Color(1, .85f, .3f));
 
-            // scoreboard (top-right, FFA)
-            if (gm.mode == GameMode.FreeForAll)
+            // scoreboard (top-right): FFA top 5, or best players coloured by team
+            if (gm.mode != GameMode.Survival)
             {
                 var list = new List<Soldier>(gm.Soldiers); list.Sort((a, b) => b.Kills.CompareTo(a.Kills));
                 for (int i = 0; i < Mathf.Min(5, list.Count); i++)
-                    Outlined(new Rect(W - 330 * s, (16 + i * 24) * s, 310 * s, 24 * s), $"{i + 1}. {list[i].displayName}  {list[i].Kills}", small, list[i] == player ? new Color(1, .85f, .2f) : Color.white);
+                {
+                    var col = list[i] == player ? new Color(1, .85f, .2f) : gm.mode == GameMode.TeamBattle ? (list[i].team == 1 ? GameManager.BlueColor : GameManager.RedColor) : Color.white;
+                    Outlined(new Rect(W - 330 * s, (16 + i * 24) * s, 310 * s, 24 * s), $"{i + 1}. {list[i].displayName}  {list[i].Kills}", small, col);
+                }
             }
+            // name tags over other soldiers (allies blue, enemies red in Team Battle)
+            var tagCam = Camera.main;
+            if (tagCam)
+                foreach (var o in gm.Soldiers)
+                {
+                    if (o == player || o.Dead || !o.gameObject.activeInHierarchy) continue;
+                    var wp = o.transform.position + Vector3.up * 2.7f; var sp = tagCam.WorldToScreenPoint(wp);
+                    float dist = sp.z; if (dist < 1 || dist > 45) continue;
+                    bool ally = gm.mode != GameMode.FreeForAll && o.team == player.team;
+                    if (!ally && Physics.Linecast(tagCam.transform.position, o.HeadPos, out var hit) && !hit.collider.GetComponentInParent<Soldier>()) continue;   // hidden enemies get no tag
+                    var tc = gm.mode == GameMode.FreeForAll ? new Color(1, 1, 1, .85f) : ally ? GameManager.BlueColor : GameManager.RedColor;
+                    float a = Mathf.Clamp01(1.3f - dist / 45f); tc.a *= a;
+                    var tr = new Rect(sp.x - 90 * s, H - sp.y - 14 * s, 180 * s, 22 * s);
+                    Outlined(tr, o.displayName, tiny, tc);
+                    float ohp = Mathf.Clamp01(o.Hp / o.maxHp);
+                    Box(new Rect(sp.x - 26 * s, H - sp.y + 8 * s, 52 * s, 5 * s), new Color(0, 0, 0, .5f * a));
+                    Box(new Rect(sp.x - 26 * s, H - sp.y + 8 * s, 52 * s * ohp, 5 * s), new Color(tc.r, tc.g, tc.b, a));
+                }
             for (int i = 0; i < feed.Count; i++) Outlined(new Rect(W - 520 * s, (146 + i * 24) * s, 500 * s, 24 * s), feed[i].Item1, small, new Color(1, 1, 1, .9f));
 
             // crosshair (+ hit marker)

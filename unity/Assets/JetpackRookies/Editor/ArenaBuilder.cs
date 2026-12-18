@@ -11,7 +11,7 @@ namespace JetpackRookies.EditorTools
     /// Menu: Jetpack Rookies > Build Arena.
     /// Builds the floating "Sky Fortress" cliff arena from simple blocks (same layout as the web version's cliff map),
     /// the player, a bot prefab, camera, light, HUD and GameManager, saves the scene and adds it to Build Settings.
-    public static class ArenaBuilder
+    public static partial class ArenaBuilder
     {
         const string ROOT = "Assets/JetpackRookies";
         const string MODEL = ROOT + "/Models/FRONTLINE_ZERO_ROOKIE.glb";
@@ -43,15 +43,24 @@ namespace JetpackRookies.EditorTools
         static GameObject Box(Transform p, float cx, float cz, float w, float d, float h, float y0, Material m, string n = "Block")
             => Block(p, n, new Vector3(cx, y0 + h / 2, cz), new Vector3(w, h, d), m);
 
-        [MenuItem("Jetpack Rookies/Build Arena (Sky Islands)")]
-        public static void Build() => BuildScene(true);
-        [MenuItem("Jetpack Rookies/Build Arena (Classic Fortress)")]
-        public static void BuildClassic() => BuildScene(false);
-        [MenuItem("Jetpack Rookies/Build Both Arenas")]
-        public static void BuildBoth() { BuildScene(false); BuildScene(true); }
+        // Arena ids = scene names. The first one is the start scene.
+        public static readonly string[] ARENAS = { "SkyIslands", "LavaKeep", "JungleOutpost", "FrostFort", "Fortress" };
 
-        static void BuildScene(bool islands)
+        [MenuItem("Jetpack Rookies/Build ALL Arenas", priority = 0)]
+        public static void BuildAll() { for (int i = ARENAS.Length - 1; i >= 0; i--) BuildScene(ARENAS[i]); }
+        [MenuItem("Jetpack Rookies/Arenas/Sky Islands")] public static void Build() => BuildScene("SkyIslands");
+        [MenuItem("Jetpack Rookies/Arenas/Lava Skull Keep")] public static void BuildLava() => BuildScene("LavaKeep");
+        [MenuItem("Jetpack Rookies/Arenas/Jungle Outpost")] public static void BuildJungle() => BuildScene("JungleOutpost");
+        [MenuItem("Jetpack Rookies/Arenas/Frost Fortress")] public static void BuildFrost() => BuildScene("FrostFort");
+        [MenuItem("Jetpack Rookies/Arenas/Classic Fortress")] public static void BuildClassic() => BuildScene("Fortress");
+
+        static Light sun;
+        static List<Transform> blueSpawns = new List<Transform>(), redSpawns = new List<Transform>();
+
+        static void BuildScene(string arenaId)
         {
+            bool islands = arenaId == "SkyIslands";
+            blueSpawns.Clear(); redSpawns.Clear();
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             System.IO.Directory.CreateDirectory(ROOT + "/Materials"); System.IO.Directory.CreateDirectory(ROOT + "/Prefabs");
             AssetDatabase.Refresh(); mats.Clear();
@@ -64,14 +73,19 @@ namespace JetpackRookies.EditorTools
                 white = M("PadMark", new Color(.95f, .95f, .9f));
 
             // --- lighting & sky (bright cartoon look) ---
-            var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = 1.6f;
+            sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = 1.6f;
             sun.color = new Color(1f, .96f, .88f); sun.shadows = LightShadows.Soft; sun.transform.rotation = Quaternion.Euler(48, -35, 0);
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(.62f, .78f, 1f); RenderSettings.ambientEquatorColor = new Color(.72f, .78f, .8f); RenderSettings.ambientGroundColor = new Color(.42f, .36f, .3f);
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear; RenderSettings.fogColor = new Color(.66f, .83f, 1f);
             RenderSettings.fogStartDistance = 70; RenderSettings.fogEndDistance = 260; RenderSettings.fogColor = new Color(.74f, .87f, 1f);
             RenderSettings.skybox = SkyMaterial();
-            var spawns = islands ? SkyIslands() : ClassicFortress(deck, rock, grass, bunker, olive, hazard, sand, crate, gcrate, metal, cloud, pad, white);
+            var spawns = arenaId switch
+            {
+                "SkyIslands" => SkyIslands(),
+                "Fortress" => ClassicFortress(deck, rock, grass, bunker, olive, hazard, sand, crate, gcrate, metal, cloud, pad, white),
+                _ => TeamArena(Theme.Get(arenaId))
+            };
 
             // --- soldiers ---
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(MODEL);
@@ -99,19 +113,20 @@ namespace JetpackRookies.EditorTools
             var gmGo = new GameObject("Game");
             var gm = gmGo.AddComponent<GameManager>(); gm.player = player.GetComponent<Soldier>(); gm.botPrefab = prefab;
             gm.spawnPoints = spawns.ToArray(); gm.arenaCenter = Vector3.zero; gm.arenaRadius = islands ? 46 : 40;
+            gm.blueSpawns = blueSpawns.ToArray(); gm.redSpawns = redSpawns.ToArray();
             var hud = gmGo.AddComponent<HUD>(); hud.player = gm.player;
             gmGo.AddComponent<Lobby>(); gm.lobbySpot = spawns[0];
 
-            string scenePath = ROOT + (islands ? "/SkyIslands.unity" : "/Fortress.unity");
+            string scenePath = ROOT + "/" + arenaId + ".unity";
             EditorSceneManager.SaveScene(scene, scenePath);
-            // build list: Sky Islands first (the start scene), then Fortress; the old single Arena scene is dropped
+            // build list in ARENAS order (Sky Islands = start scene); the old single Arena scene is dropped
             var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             list.RemoveAll(e => e.path == ROOT + "/Arena.unity" || e.path == scenePath);
-            if (islands) list.Insert(0, new EditorBuildSettingsScene(scenePath, true));
-            else list.Insert(Mathf.Min(1, list.Count), new EditorBuildSettingsScene(scenePath, true));
+            list.Add(new EditorBuildSettingsScene(scenePath, true));
+            list.Sort((a, b) => Order(a.path).CompareTo(Order(b.path)));
             EditorBuildSettings.scenes = list.ToArray();
             AssetDatabase.SaveAssets();
-            Debug.Log("Jetpack Rookies: " + (islands ? "Sky Islands" : "Classic Fortress") + " arena built. Press Play. (M switches Free-for-all / Survival.)");
+            Debug.Log("Jetpack Rookies: " + arenaId + " arena built. Press Play. (M switches Free-for-all / Survival.)");
         }
 
 
@@ -310,14 +325,15 @@ namespace JetpackRookies.EditorTools
             var jp = root.gameObject.AddComponent<JumpPad>(); jp.launch = launch;
         }
 
-        static Material SkyMaterial()
+        static Material SkyMaterial() => SkyMaterial("ToySky", new Color(.5f, .72f, 1f), new Color(.66f, .8f, .95f), 1.35f, .75f);
+        static Material SkyMaterial(string name, Color sky, Color ground, float exposure, float atmosphere)
         {
-            string path = ROOT + "/Materials/ToySky.mat";
+            string path = ROOT + "/Materials/" + name + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             var sh = Shader.Find("Skybox/Procedural"); if (!sh) return null;
             if (!m) { m = new Material(sh); AssetDatabase.CreateAsset(m, path); }
-            m.SetFloat("_SunSize", .045f); m.SetFloat("_AtmosphereThickness", .75f); m.SetColor("_SkyTint", new Color(.5f, .72f, 1f));
-            m.SetColor("_GroundColor", new Color(.66f, .8f, .95f)); m.SetFloat("_Exposure", 1.35f);
+            m.SetFloat("_SunSize", .045f); m.SetFloat("_AtmosphereThickness", atmosphere); m.SetColor("_SkyTint", sky);
+            m.SetColor("_GroundColor", ground); m.SetFloat("_Exposure", exposure);
             EditorUtility.SetDirty(m); return m;
         }
 
@@ -334,6 +350,12 @@ namespace JetpackRookies.EditorTools
             foreach (var c in vp.components) { c.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy; AssetDatabase.AddObjectToAsset(c, vp); }
             EditorUtility.SetDirty(vp);
             var vol = new GameObject("ToyLook").AddComponent<Volume>(); vol.isGlobal = true; vol.sharedProfile = vp;
+        }
+
+        static int Order(string path)
+        {
+            for (int i = 0; i < ARENAS.Length; i++) if (path.EndsWith("/" + ARENAS[i] + ".unity")) return i;
+            return 99;
         }
 
         static GameObject AddRobot(GameObject go, Soldier s)

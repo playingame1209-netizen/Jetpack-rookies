@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace JetpackRookies
 {
-    public enum GameMode { FreeForAll, Survival }
+    public enum GameMode { FreeForAll, Survival, TeamBattle }
 
     /// Runs a match: spawns and respawns soldiers, keeps score, runs Survival waves,
     /// and saves coins / XP / level / best wave with PlayerPrefs (same economy as the web version).
@@ -17,7 +17,12 @@ namespace JetpackRookies
         public GameObject botPrefab;          // a Soldier with BotBrain (+ RookieRig model)
         public Transform[] spawnPoints;
         public Vector3 arenaCenter; public float arenaRadius = 30f;
-        public Transform lobbySpot;           // where the character stands in the lobby
+        public Transform lobbySpot;
+        public Transform[] blueSpawns, redSpawns;   // team arenas
+        public int teamKillLimit = 30;
+        public int BlueScore { get; private set; }
+        public int RedScore { get; private set; }
+        public static readonly Color BlueColor = new Color(.3f, .6f, 1f), RedColor = new Color(1f, .35f, .3f);           // where the character stands in the lobby
         public static bool SkipLobby;         // set before reloading to go straight into a match
         public bool InLobby { get; private set; }
 
@@ -69,9 +74,14 @@ namespace JetpackRookies
         public void BeginMatch()
         {
             InLobby = false;
-            if (player) { player.team = mode == GameMode.Survival ? 1 : 0; player.displayName = Profile.Name; Spawn(player); }
-            Lives = survivalLives; TimeLeft = matchSeconds;
+            if (player) { player.team = mode == GameMode.FreeForAll ? 0 : 1; player.displayName = Profile.Name; Spawn(player); }
+            Lives = survivalLives; TimeLeft = matchSeconds; BlueScore = RedScore = 0;
             if (mode == GameMode.FreeForAll) for (int i = 0; i < ffaBots; i++) Spawn(MakeBot(0, BotName(i)));
+            else if (mode == GameMode.TeamBattle)
+            {
+                int allies = ffaBots / 2;   // you + allies vs the rest
+                for (int i = 0; i < ffaBots; i++) Spawn(MakeBot(i < allies ? 1 : 2, BotName(i)));
+            }
             else StartCoroutine(Waves());
         }
 
@@ -83,6 +93,7 @@ namespace JetpackRookies
             var go = Instantiate(botPrefab); var s = go.GetComponent<Soldier>();
             s.team = team; s.displayName = name; go.name = "Bot " + name; Soldiers.Add(s);
             var bb = go.GetComponent<BotBrain>(); if (bb) bb.skill = Profile.BotSkill;
+            if (mode == GameMode.TeamBattle) { var rig = go.GetComponentInChildren<BotRig>(true); if (rig) rig.tint = team == 1 ? BlueColor : RedColor; }
             return s;
         }
 
@@ -94,13 +105,17 @@ namespace JetpackRookies
 
         void Spawn(Soldier s)
         {
-            // pick the spawn point farthest from living enemies
+            // team arenas: spawn at your own base; otherwise the point farthest from living enemies
+            Transform[] pool = spawnPoints;
+            if (mode != GameMode.FreeForAll && s.team == 1 && blueSpawns != null && blueSpawns.Length > 0) pool = blueSpawns;
+            if (mode == GameMode.TeamBattle && s.team == 2 && redSpawns != null && redSpawns.Length > 0) pool = redSpawns;
             Vector3 best = RandomPoint(); float bestD = -1;
-            if (spawnPoints != null)
-                foreach (var p in spawnPoints)
+            if (pool != null)
+                foreach (var p in pool)
                 {
                     float d = 999;
                     foreach (var o in Soldiers) if (o != s && !o.Dead && o.gameObject.activeSelf && s.IsEnemy(o)) d = Mathf.Min(d, Vector3.Distance(o.transform.position, p.position));
+                    foreach (var o in Soldiers) if (o != s && !o.Dead && o.gameObject.activeSelf && Vector3.Distance(o.transform.position, p.position) < 1.2f) d -= 50;   // don't stack on a teammate
                     d += Random.Range(0, 6f);
                     if (d > bestD) { bestD = d; best = p.position; }
                 }
@@ -129,9 +144,14 @@ namespace JetpackRookies
                 if (mode == GameMode.Survival && --Lives <= 0) { End(false); return; }
                 StartCoroutine(RespawnLater(victim, respawnDelay));
             }
-            else if (mode == GameMode.FreeForAll) StartCoroutine(RespawnLater(victim, respawnDelay));
+            else if (mode != GameMode.Survival) StartCoroutine(RespawnLater(victim, respawnDelay));
             else { Soldiers.Remove(victim); Destroy(victim.gameObject, .1f); }
 
+            if (mode == GameMode.TeamBattle)
+            {
+                if (victim.team == 1) RedScore++; else if (victim.team == 2) BlueScore++;
+                if (BlueScore >= teamKillLimit || RedScore >= teamKillLimit) End(BlueScore > RedScore);
+            }
             if (mode == GameMode.FreeForAll && killer && killer.Kills >= killLimit) End(killer == player);
         }
 
@@ -161,10 +181,14 @@ namespace JetpackRookies
         void Update()
         {
             if (Over || InLobby) return;
-            if (mode == GameMode.FreeForAll)
+            if (mode != GameMode.Survival)
             {
                 TimeLeft -= Time.deltaTime;
-                if (TimeLeft <= 0) { Soldier top = null; foreach (var s in Soldiers) if (!top || s.Kills > top.Kills) top = s; End(top == player); }
+                if (TimeLeft <= 0)
+                {
+                    if (mode == GameMode.TeamBattle) End(BlueScore > RedScore);
+                    else { Soldier top = null; foreach (var s in Soldiers) if (!top || s.Kills > top.Kills) top = s; End(top == player); }
+                }
             }
         }
 
@@ -185,6 +209,12 @@ namespace JetpackRookies
                 if (Wave > best) PlayerPrefs.SetInt("jr_best_surv", Wave);
                 Reward(Wave * 20, Wave * 15);
                 OverText = $"You survived to wave {Wave}\nBest: {Mathf.Max(best, Wave)}";
+            }
+            else if (mode == GameMode.TeamBattle)
+            {
+                bool draw = BlueScore == RedScore;
+                if (won) Reward(120, 110); else Reward(35, 30);
+                OverText = (draw ? "DRAW!" : won ? "BLUE TEAM WINS!" : "RED TEAM WINS") + $"\nBlue {BlueScore} - {RedScore} Red";
             }
             else { if (won) Reward(100, 100); else Reward(30, 25); OverText = won ? "VICTORY!" : "Match over"; }
             OverText += $"\n+{matchXp} XP   +{matchCoins} coins\nLevel {Level}";
