@@ -205,7 +205,7 @@ window.JRL=(function(){var t0=Date.now(),shown=0,want=.05,init=false,models=fals
 <div id="pick"></div>
 <button class="touch" id="tJet">FLY</button>
 <button class="touch" id="tFire">Fire</button>
-<button class="touch" id="tRun" aria-label="Sprint">Sprint</button>
+<button class="touch" id="tRun" aria-label="Sprint" style="display:none!important"></button>
 <button class="touch" id="tCrouch" aria-label="Crouch">Crouch</button>
 </div>
 
@@ -535,20 +535,22 @@ summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weig
 <div class="ov" id="net"><div class="card">
 <h2>Play with friends</h2>
 <div id="netStart" class="grid2">
+<div id="cloudBox" class="grid2">
+<span class="lab">Online: anywhere with internet</span><p style="font-size:13px">Everyone opens Jetpack Rookies on their own phone. Wi-Fi, mobile data or a hotspot all work, as long as there is internet (for a hotspot, the host phone needs mobile data on).</p>
+<button class="go" id="quickBtn" style="font-size:20px;padding:16px">⚡ Quick Match</button><p style="font-size:13px;margin:-2px 0 6px">Joins an open online game, or opens one that others can drop into. Bots fill empty spots.</p>
+<button class="on2" id="hostBtn">Host a private game</button><button class="plain" id="rejoinBtn" hidden></button>
+<div class="row"><label>Game code<input id="codeIn" maxlength="4" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase"></label><button class="on2" id="joinBtn" style="align-self:end">Join game</button></div>
+</div>
 <div id="lanBox" class="grid2" hidden>
 <span class="lab">Same hotspot or Wi-Fi, no internet needed</span>
 <button class="go" id="lanHostBtn">Host on this phone</button>
 <div class="row"><label>Host address<input id="lanIp" inputmode="decimal" autocomplete="off" placeholder="192.168.43.1"></label><button class="on2" id="lanJoinBtn" style="align-self:end">Join host</button></div>
 <p style="font-size:13px">The host turns on their phone's hotspot and presses Host. Friends connect to that hotspot, then type the address shown on the host's screen.</p>
 </div>
-<div id="cloudBox" class="grid2">
-<span class="lab">Online with a game code</span><p style="font-size:13px">Everyone opens Jetpack Rookies on their own phone. Wi-Fi, mobile data or a hotspot all work, as long as there is internet (for a hotspot, the host phone needs mobile data on).</p>
-<button class="go" id="hostBtn">Host a game</button>
-<div class="row"><label>Game code<input id="codeIn" maxlength="4" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase"></label><button class="on2" id="joinBtn" style="align-self:end">Join game</button></div>
-</div>
 </div>
 <div id="lobby" class="grid2" hidden>
 <div class="lobtop"><span class="lab" id="codeLab">Game code: tell your friends</span><div class="code" id="codeOut"></div></div>
+<button class="on2" id="shareBtn" hidden>📤 Invite friends</button><p id="quickMsg" hidden style="font-weight:700"></p>
 <p id="lobbyInfo"></p>
 <div id="teamRow2" hidden><span class="lab">Your team</span><div class="diffs" id="teams2" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div></div>
 <div id="lobbyList" class="plist"></div>
@@ -629,6 +631,9 @@ summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weig
 #hud #stick{border:none!important;background:url(assets/hud/stick.png) center/100% 100% no-repeat}
 #hud #stick i{background:url(assets/hud/knob.png) center/100% 100% no-repeat;width:44%;height:44%;margin:-22%}
 .tc #hbar .slot small{display:none}
+.tc #hpw .stb{display:none}
+.tc #hud #board,.tc #board{display:none!important}
+#hud #tSwap{display:none!important}
 
 #hpw{position:absolute;left:clamp(8px,1.4vw,24px);bottom:clamp(6px,1.6vh,16px);display:flex;align-items:center;gap:clamp(5px,1vh,10px);height:auto;padding:0;border:0;background:none;box-shadow:none;margin:0;z-index:3;pointer-events:none}
 #hpw .av{width:clamp(44px,11vh,108px);height:clamp(44px,11vh,108px);border-radius:12px;border:3px solid #e9eef8;box-shadow:0 4px 12px #0007;background:#1c2d4a}
@@ -709,7 +714,7 @@ function falloff(w,d){let m=1;if(w.fo){const[n,f,mn]=w.fo;if(d>n)m=d>=f?mn:1-(1-
 const SPECIAL=['rifle','smg','smg','shotgun','shotgun','sniper','rocket'];
 
 /* ---------- renderer & scene ---------- */
-const PHONE=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
+const PHONE=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches)||typeof NativeBridge!=='undefined'||/Android|iPhone|iPad/i.test(navigator.userAgent);
 const renderer=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -747,7 +752,7 @@ function canvasTex(draw,rep,size=128,h){const c=document.createElement('canvas')
 const speck=(base,cols,n)=>g=>{g.fillStyle=base;g.fillRect(0,0,128,128);for(let i=0;i<n;i++){g.fillStyle=cols[i%cols.length];g.fillRect(Math.random()*128,Math.random()*128,2,2)}};
 const TEX={
  sand:canvasTex(speck('#dcaa6a',['#cf9c5d','#e6b87c'],900),36),
- snow:canvasTex(speck('#eef3f7',['#dbe6ef','#ffffff','#cfdde9'],900),36),
+ snow:canvasTex(speck('#d9e3ec',['#c4d2df','#eef3f7','#b8c8d8','#aebfd0'],1400),36),
  asphalt:canvasTex(g=>{speck('#2b2e37',['#33363f','#24262d','#3a3d47'],1200)(g);g.fillStyle='#d9b93a';g.fillRect(0,60,40,6);g.fillRect(64,60,40,6);g.fillStyle='#ffffff22';g.fillRect(0,0,128,2)},30),
  crate:canvasTex(g=>{g.fillStyle='#9a6635';g.fillRect(0,0,128,128);g.strokeStyle='#5e3a1e';g.lineWidth=10;g.strokeRect(5,5,118,118);g.lineWidth=8;g.beginPath();g.moveTo(8,8);g.lineTo(120,120);g.moveTo(120,8);g.lineTo(8,120);g.stroke();g.fillStyle='#0001';for(let y=0;y<128;y+=16)g.fillRect(0,y,128,2)}),
  metal:canvasTex(g=>{g.fillStyle='#5b4a3e';g.fillRect(0,0,128,128);g.fillStyle='#4b3c32';for(let i=0;i<4;i++)g.fillRect(0,i*32,128,2);g.fillStyle='#6d5a4b';for(let i=0;i<8;i++)g.fillRect(i*16+4,4,3,3)}),
@@ -899,7 +904,7 @@ const MAPS={
     if(i%3===0)D.cactus(Math.cos(a)*r,y,Math.sin(a)*r,1.6)}
    for(let i=0;i<14;i++){const a=rnd(0,7),r=rnd(64,76),m=new T.Mesh(new T.DodecahedronGeometry(rnd(2,5),0),lam({color:strata[i%5],flatShading:true}));m.position.set(Math.cos(a)*r,rnd(0,3),Math.sin(a)*r);w.add(m)}
    const s=new T.Mesh(new T.SphereGeometry(9,16,12),new T.MeshBasicMaterial({color:'#fff2c8',fog:false}));s.position.set(110,80,-150);w.add(s)}},
- frost:{ladders:[[0,14.45,'z',1,8],[0,-14.45,'z',-1,8],[0,7.45,'z',1,15],[0,-7.45,'z',-1,15],[35.55,40,'x',-1,21],[-35.55,-40,'x',1,21],[15.45,40,'x',1,12],[-15.45,-40,'x',-1,12],[40,15.45,'z',1,12],[-40,-15.45,'z',-1,12]],lmat:'#9fb3c4',name:'Frost Base',sw:'linear-gradient(#d6e6f2,#9fc6e0)',bg:'#d6e6f2',fog:[60,200],hemi:['#eef6ff','#8090a8',.95],sun:['#ffffff',1,[-30,70,30]],ground:'snow',wall:'wallfrost',
+ frost:{ladders:[[0,14.45,'z',1,8],[0,-14.45,'z',-1,8],[0,7.45,'z',1,15],[0,-7.45,'z',-1,15],[35.55,40,'x',-1,21],[-35.55,-40,'x',1,21],[15.45,40,'x',1,12],[-15.45,-40,'x',-1,12],[40,15.45,'z',1,12],[-40,-15.45,'z',-1,12]],lmat:'#9fb3c4',name:'Frost Base',sw:'linear-gradient(#d6e6f2,#9fc6e0)',bg:'#b7cde0',fog:[75,240],hemi:['#e4eefa','#5d6c84',RICH?.62:.8],sun:['#fff1e0',RICH?.78:.9,[-30,70,30]],ground:'snow',wall:'wallfrost',
   boxes:[[0,0,8,8,14,0,'steel'],[0,0,14,14,1,14,'frostplat'],[0,12,10,4,1,7,'frostplat'],[0,-12,10,4,1,7,'frostplat'],[12,0,4,10,1,7,'frostplat'],[-12,0,4,10,1,7,'frostplat'],
    [-25,15,6,6,4,0,'ice'],[25,-15,6,6,4,0,'ice'],[-20,-30,8,3,3,0,'ice'],[20,30,8,3,3,0,'ice'],[-6,-24,3,3,3,0,'ice'],[6,24,3,3,3,0,'ice'],
    [40,40,4,4,20,0,'steel'],[-40,-40,4,4,20,0,'steel'],[40,-40,4,4,20,0,'steel'],[-40,40,4,4,20,0,'steel'],
@@ -1087,7 +1092,7 @@ function buildMap(id){
    else{mat=mat.clone();mat.map=mat.map.clone();mat.map.needsUpdate=true;mat.map.repeat.set(rx,ry)}}
   const m=new T.Mesh(bg,mat);m.position.set(cx,y0+h/2,cz);m.castShadow=!k.startsWith('wall');m.receiveShadow=true;world.add(m);
   return{x0:cx-w/2,x1:cx+w/2,z0:cz-d/2,z1:cz+d/2,y0,y1:y0+h,k}});
- W_HELI=null;W_FLAGS=[];M.deco(world);buildPads(M);
+ W_HELI=null;W_FLAGS=[];{const n0=world.children.length;M.deco(world);buildRocks(world.children.slice(n0))}buildPads(M);
  LADDERS=(M.ladders||[]).map(([x,z,ax,s,y1])=>{const gr=new T.Group(),lm=new T.MeshPhongMaterial({color:M.lmat,specular:'#444',shininess:30});
   for(const o of[-.42,.42]){const r=new T.Mesh(new T.BoxGeometry(.08,y1+.9,.08),lm);r.position.set(o,(y1+.9)/2,0);r.castShadow=true;gr.add(r)}
   for(let y=.35;y<y1+.6;y+=.42){const r=new T.Mesh(new T.BoxGeometry(.84,.05,.06),lm);r.position.set(0,y,0);gr.add(r)}
@@ -1625,21 +1630,34 @@ function swap(p){const o=p.slots[1-p.si];if(!o)return;if(!hasAmmo(p,o)){if(p===m
 /* ---------- physics & rays ---------- */
 const over=(p,b)=>p.x+R>b.x0&&p.x-R<b.x1&&p.z+R>b.z0&&p.z-R<b.z1&&p.y+PH>b.y0&&p.y<b.y1;
 function stepUp(p,b){const up=b.y1-p.y;if(!(up>0&&up<=.7&&p.vy<=.05))return false;const oy=p.y;p.y=b.y1;if(BOX.some(q=>q!==b&&over(p,q))){p.y=oy;return false}return true}
+let ROCKS=[];
+function buildRocks(list){ROCKS=[];const bb=new T.Box3(),c=new T.Vector3(),z=new T.Vector3(),ok={DodecahedronGeometry:1,IcosahedronGeometry:1,ConeGeometry:1,CylinderGeometry:1,OctahedronGeometry:1};
+ for(const root of list)root.traverse(m=>{if(!m.isMesh||!m.geometry||!ok[m.geometry.type]||m.visible===false)return;bb.setFromObject(m);bb.getCenter(c);bb.getSize(z);
+  if(Math.min(z.x,z.z)<1.1||z.y<.6||z.y<.35*Math.min(z.x,z.z)||Math.max(z.x,z.z)>60)return;
+  const k=m.geometry.type==='CylinderGeometry'?.92:.8;ROCKS.push({x:c.x,y:c.y,z:c.z,rx:z.x/2*k,ry:z.y/2*k,rz:z.z/2*k})})}
+function rockPush(p){for(const r of ROCKS){const ax=r.rx+R,ay=r.ry+.9,az=r.rz+R;let dx=p.x-r.x,dy=p.y+.9-r.y,dz=p.z-r.z;if(Math.abs(dx)>ax||Math.abs(dy)>ay||Math.abs(dz)>az)continue;
+  const ux=dx/ax,uy=dy/ay,uz=dz/az,d2=ux*ux+uy*uy+uz*uz;if(d2>=1)continue;const d=Math.sqrt(d2)||1e-3,sx=ux/d,sy=d2<1e-6?1:uy/d,sz=uz/d;
+  if(p.ground&&sy<.55){const hl=Math.hypot(ux,uz)||1e-3,k=Math.sqrt(Math.max(0,1-uy*uy))/hl*1.002;p.x=r.x+ux*k*ax;p.z=r.z+uz*k*az;const vn=p.vx*ux/hl+p.vz*uz/hl;if(vn<0){p.vx-=vn*ux/hl;p.vz-=vn*uz/hl}continue}
+  p.x=r.x+sx*ax*1.001;p.y=r.y+sy*ay*1.001-.9;p.z=r.z+sz*az*1.001;
+  if(sy>.55){p.vy=Math.max(0,p.vy);p.ground=true}else if(sy<-.55)p.vy=Math.min(0,p.vy);else{const vn=p.vx*sx+p.vz*sz;if(vn<0){p.vx-=vn*sx;p.vz-=vn*sz}}}}
 function move(p){
  p.x+=p.vx;for(const b of BOX)if(over(p,b)){if(stepUp(p,b))continue;p.x=p.vx>0?b.x0-R-.001:b.x1+R+.001;p.vx=0}
  p.z+=p.vz;for(const b of BOX)if(over(p,b)){if(stepUp(p,b))continue;p.z=p.vz>0?b.z0-R-.001:b.z1+R+.001;p.vz=0}
  p.y+=p.vy;p.ground=false;
  for(const b of BOX)if(over(p,b)){if(p.vy<=0){p.y=b.y1;p.ground=true}else p.y=b.y0-PH-.001;p.vy=0}
+ if(ROCKS.length&&!brawl())rockPush(p);
  if(!VOID){if(p.y<=0){p.y=0;p.vy=0;p.ground=true}
  p.x=clamp(p.x,-LIM+R,LIM-R);p.z=clamp(p.z,-LIM+R,LIM-R)}
  if(p.y>CEIL){p.y=CEIL;p.vy=Math.min(p.vy,0)}
 }
 function rayBox(o,d,b,tmax){let t0=0,t1=tmax;const mn=[b.x0,b.y0,b.z0],mx=[b.x1,b.y1,b.z1],oo=[o.x,o.y,o.z],dd=[d.x,d.y,d.z];
  for(let i=0;i<3;i++){if(Math.abs(dd[i])<1e-9){if(oo[i]<mn[i]||oo[i]>mx[i])return -1}else{let a=(mn[i]-oo[i])/dd[i],c=(mx[i]-oo[i])/dd[i];if(a>c)[a,c]=[c,a];t0=Math.max(t0,a);t1=Math.min(t1,c);if(t0>t1)return -1}}return t0}
+function rayRock(o,d,r,tmax){const ox=(o.x-r.x)/r.rx,oy=(o.y-r.y)/r.ry,oz=(o.z-r.z)/r.rz,dx=d.x/r.rx,dy=d.y/r.ry,dz=d.z/r.rz,a=dx*dx+dy*dy+dz*dz,b=ox*dx+oy*dy+oz*dz,c=ox*ox+oy*oy+oz*oz-1;if(c<0)return -1;const q=b*b-a*c;if(q<0)return -1;const t=(-b-Math.sqrt(q))/a;return t>=0&&t<tmax?t:-1}
 const pbox=p=>({x0:p.x-R,x1:p.x+R,z0:p.z-R,z1:p.z+R,y0:p.y,y1:p.y+2.25});
 function cast(o,d,max,ignore,withPlayers=true,pad=0){
  let t=max,who=null;
  for(const b of BOX){const h=rayBox(o,d,b,t);if(h>=0&&h<t)t=h}
+ for(const r of ROCKS){const h=rayRock(o,d,r,t);if(h>=0&&h<t)t=h}
  if(d.y<0&&!VOID){const h=-o.y/d.y;if(h<t)t=h}
  if(withPlayers)for(const p of players){if(p===ignore||p.dead)continue;const bx=pbox(p);if(pad){bx.x0-=pad;bx.x1+=pad;bx.z0-=pad;bx.z1+=pad;bx.y1+=pad*.5}const h=rayBox(o,d,bx,t);if(h>=0&&h<t){t=h;who=p}}
  return{t,who}}
@@ -2076,11 +2094,7 @@ async function openNet(role,code){
  else{let tries=role==='host'?4:1;for(;;){try{room=await peerRoom(role,code);break}catch(e){const t=e&&e.type;
    if(role==='host'&&t==='unavailable-id'&&--tries>0){code='';for(let i=0;i<4;i++)code+=CODECH[Math.floor(Math.random()*CODECH.length)];continue}
    $('netMsg').textContent=t==='peer-unavailable'?`No game found with code ${code}. Check the code with your host, and make sure they pressed Host a game.`:t==='nolib'||t==='network'||t==='server-error'||t==='socket-error'||t==='timeout'?`Could not connect (${t||'error'}). Check this phone has internet (on a hotspot, the host phone needs mobile data on). Everyone must use the newest Jetpack Rookies app, not the Claude link. Then try again.`:`Could not connect (${t||'error'}). Try again.`;return}}}
- net=makeNet(role,code);
- if(0)net={role,code,phase:'lobby',gm:S.gm,map:S.map,ml:S.mlen,start:0,hostSeen:role==='host',peers:new Map(),kb:{},sh:[],pr:[],hi:[],seq:0,lh:'',lw:''};
- try{room.onPeers(onPeers)}catch(e){}
- mode='lobby';$('netMsg').textContent='';paintLobby();sendState(true);
- if(role==='guest')setTimeout(()=>{if(net&&!net.hostSeen)$('netMsg').textContent=`No game found with code ${code} yet. Check the code with your host, and make sure they pressed Host a game.`},8000);
+ afterRoom(role,code,false);
 }
 function onPeers(arrIn){
  if(!net)return;
@@ -2130,14 +2144,14 @@ function sendState(force){
 }
 const host0=()=>net&&net.role==='host';
 function paintLobby(){
- showOv('net');$('netStart').hidden=true;$('lobby').hidden=false;$('codeOut').textContent=net.code;$('codeOut').style.fontSize=net.lan?'30px':'';$('codeLab').textContent=net.lan?(host0()?'Host address: friends type this':'Connected to'):'Game code: tell your friends';
+ showOv('net');$('netStart').hidden=true;$('lobby').hidden=false;$('codeOut').textContent=net.code;$('codeOut').style.fontSize=net.lan?'30px':'';$('codeLab').textContent=net.lan?(host0()?'Host address: friends type this':'Connected to'):net.quick?'Public quick match':'Game code: tap to copy, or press Invite';
  const host=net.role==='host';
  $('teamRow2').hidden=net.gm!=='tdm';
  $('lobbyInfo').textContent=net.hostSeen?`${net.gm==='brawl'?'Brawl · Sky Islands':(net.gm==='tdm'?'Team deathmatch · ':'')+MAPS[net.map].name} · ${MLEN[net.ml]}`:'Looking for the host…';
  const td=net.gm==='tdm',rows=[{n:S.name,c:td?TEAMC[S.team]:S.color,tag:(td?TNAME[S.team]+' · ':'')+(host?'you · host':'you')}].concat([...net.peers.values()].map(r=>({n:cleanName(r.s.n),c:td&&TEAMC[r.s.tm]?TEAMC[r.s.tm]:COLORS.includes(r.s.c)?r.s.c:'#888',tag:(td&&TNAME[r.s.tm]?TNAME[r.s.tm]+(r.s.host===1?' · ':''):'')+(r.s.host===1?'host':'')})));
  $('lobbyList').innerHTML=rows.map(r=>`<div><i style="background:${r.c}"></i><span>${esc(r.n)}</span>${r.tag?`<small style="margin-left:auto;color:var(--mute)">${esc(r.tag)}</small>`:''}</div>`).join('');
- $('startBtn').hidden=!host;$('waitMsg').hidden=host;
- $('startBtn').textContent=net.peers.size?`Start match (${net.peers.size+1} players)`:'Start match (waiting for friends)';
+ $('startBtn').hidden=!host;$('waitMsg').hidden=host||!!net.quick;$('shareBtn').hidden=!!net.lan||!!net.quick;if(!net.quick)$('quickMsg').hidden=true;else if(!host){$('quickMsg').hidden=false;$('quickMsg').textContent='Public match: it starts by itself in a few seconds'}
+ $('startBtn').textContent=net.quick?'Start now':net.peers.size?`Start match (${net.peers.size+1} players)`:'Start match (waiting for friends)';
  $('status').textContent=`${net.lan?'Hotspot':'Online'} · ${net.code} · ${net.peers.size+1} in lobby`;
 }
 function hostStart(){if(!net||net.role!=='host')return;net.gm=S.gm;net.map=S.map;net.ml=S.mlen;net.phase='play';startOnline(Date.now()+3000);sendState(true)}
@@ -2155,10 +2169,38 @@ function startOnline(start){document.body.classList.add('ingame');wrap.classList
  sendState(true);
 }
 function leaveNet(){if(net&&net.lan&&net.role==='host'&&NATIVE)try{NATIVE.stopHost()}catch(e){}if(room){try{room.leave&&room.leave()}catch(e){}}room=null;net=null}
-$('netBtn').onclick=()=>{audioInit();S.name=($('nameIn').value.trim()||'Player').slice(0,12);save();$('netStart').hidden=false;$('lobby').hidden=true;$('startBtn').hidden=true;$('netMsg').textContent='';showOv('net')};
+$('netBtn').onclick=()=>{audioInit();S.name=($('nameIn').value.trim()||'Player').slice(0,12);save();paintRejoin();$('netStart').hidden=false;$('lobby').hidden=true;$('startBtn').hidden=true;$('netMsg').textContent='';showOv('net')};
 $('hostBtn').onclick=()=>{let c='';for(let i=0;i<4;i++)c+=CODECH[Math.floor(Math.random()*CODECH.length)];openNet('host',c)};
 $('joinBtn').onclick=()=>{const c=$('codeIn').value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(c.length!==4){$('netMsg').textContent='Type the 4-letter code from your host.';return}openNet('guest',c)};
 $('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('joinBtn').click()});
+$('codeIn').addEventListener('input',()=>{const v=$('codeIn').value.toUpperCase().replace(/[^A-Z]/g,'');if($('codeIn').value!==v)$('codeIn').value=v;if(v.length===4)$('joinBtn').click()});
+const QSLOTS=['QMAA','QMAB','QMAC','QMAD','QMAE','QMAF'];
+async function quickMatch(){audioInit();S.name=($('nameIn').value.trim()||S.name||'Player').slice(0,12);save();
+ if(roomApi||(window.claude&&window.claude.use)){$('hostBtn').click();return}
+ const msg=t=>$('netMsg').textContent=t;$('quickBtn').disabled=true;
+ try{msg('Looking for an open game…');
+  for(const code of QSLOTS){let r=null;try{r=await peerRoom('guest',code)}catch(e){const t=e&&e.type;if(t==='peer-unavailable')continue;if(t==='nolib'||t==='network'||t==='server-error'||t==='socket-error'){msg('Could not reach the game server. Check your internet and try again.');return}continue}
+   room=r;afterRoom('guest',code,true);return}
+  msg('No open games right now: opening one for others to join…');
+  for(const code of QSLOTS){let r=null;try{r=await peerRoom('host',code)}catch(e){continue}room=r;afterRoom('host',code,true);return}
+  msg('Every public game is busy. Try again in a moment, or host a private game.')}
+ finally{$('quickBtn').disabled=false}}
+function afterRoom(role,code,quick){net=makeNet(role,code);net.quick=!!quick;try{room.onPeers(onPeers)}catch(e){}
+ S.lastCode=quick?'':code;S.lastCodeT=Date.now();save();
+ mode='lobby';$('netMsg').textContent='';paintLobby();sendState(true);
+ if(quick&&role==='host'){net.autoAt=Date.now()+15000;quickTick()}
+ if(role==='guest')setTimeout(()=>{if(net&&!net.hostSeen)$('netMsg').textContent=quick?'Joined. Waiting for the match to sync…':`No game found with code ${code} yet. Check the code with your host.`},8000)}
+function quickTick(){if(!net||!net.quick||net.role!=='host'||net.phase==='play'||mode!=='lobby')return;const left=Math.ceil((net.autoAt-Date.now())/1000);
+ if(left<=0){hostStart();return}$('quickMsg').hidden=false;$('quickMsg').textContent=`Match starts in ${left}s · players can join any time`;setTimeout(quickTick,500)}
+$('quickBtn').onclick=quickMatch;
+function inviteText(){const c=net&&net.code;const web=/^https?:/.test(location.protocol)&&!/claude/.test(location.host)?`${location.origin}${location.pathname}#join=${c}`:'';
+ return `Join my Jetpack Rookies game! Open the app, tap Play online and type code ${c}${web?`\nOr tap: ${web}`:''}\nGet the app: https://github.com/playingame1209-netizen/Jetpack-rookies/releases/download/latest/JetpackRookies.apk`}
+$('shareBtn').onclick=async()=>{const t=inviteText();try{if(navigator.share){await navigator.share({title:'Jetpack Rookies',text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(t);toast('Invite copied: paste it to your friends')}catch(e){toast('Your code is '+(net&&net.code))}};
+$('codeOut').onclick=()=>{try{navigator.clipboard.writeText(net.code);toast('Code copied')}catch(e){}};
+$('rejoinBtn').onclick=()=>{if(S.lastCode)openNet('guest',S.lastCode)};
+function paintRejoin(){const ok=S.lastCode&&Date.now()-(S.lastCodeT||0)<3*3600e3;$('rejoinBtn').hidden=!ok;if(ok)$('rejoinBtn').textContent=`↩ Rejoin last game (${S.lastCode})`}
+{const m=/[#&?]join=([A-Za-z]{4})/.exec(location.hash+location.search);if(m)setTimeout(()=>{try{$('netBtn').click();$('codeIn').value=m[1].toUpperCase();openNet('guest',m[1].toUpperCase());history.replaceState(null,'',location.pathname)}catch(e){}},900)}
 $('startBtn').onclick=hostStart;
 $('netBack').onclick=()=>{if(net&&net.role==='host'&&net.peers.size&&!confirmHostLeave){confirmHostLeave=true;$('netMsg').textContent='Friends are waiting in your lobby. Press Leave again to close it.';return}confirmHostLeave=false;leaveNet();toMenu()};
 let confirmHostLeave=false;
@@ -2224,11 +2266,12 @@ $('xcol').innerHTML=XC.map(c=>`<button aria-label="Crosshair colour" data-x="${c
 function applyCross(){const c=$('cross');c.style.setProperty('--xc',S.xc);c.style.setProperty('--xon',S.xc==='#ff3b2f'?'#ffd34d':'#ff3b2f');c.style.setProperty('--xs',{small:.75,normal:1,large:1.4}[S.xs]);for(const b of $('xcol').children)b.classList.toggle('sel',b.dataset.x===S.xc)}
 $('xcol').onclick=e=>{const b=e.target.closest('[data-x]');if(b){S.xc=b.dataset.x;save();applyCross()}};
 picker('xsz',[['small','Small'],['normal','Normal'],['large','Large']],'xs',applyCross);applyCross();
-const TB=['tFire','tJet','tRel','tNade','tSwap','tZoom','tPick','tRun','tCrouch'];
+if(PHONE){touch.on=true;wrap.classList.add('tc');try{$('hint').style.opacity=0}catch(e){}}
+const TB=['tFire','tJet','tRel','tNade','tSwap','tZoom','tPick','tCrouch'];
 const LDEF={tFire:[85.5,73],tJet:[94,37],tRel:[80,52],tNade:[88,52],tSwap:[71,78],tZoom:[94.6,60.5],tPick:[50,64],tRun:[7,47],tCrouch:[94.6,88.5]};
 const LPRE={right:LDEF,left:Object.fromEntries(Object.entries(LDEF).map(([k,[x,y]])=>[k,[100-x,y]])),high:Object.fromEntries(Object.entries(LDEF).map(([k,[x,y]])=>[k,[x,Math.max(10,y-16)]]))};
 S.tlp=LPRE[S.tlp]?S.tlp:'right';S.tlpos=S.tlpos&&typeof S.tlpos==='object'?S.tlpos:null;
-S.bsz=S.bsz&&typeof S.bsz==='object'?S.bsz:{};if(!S.hud3){S.hud2=S.hud3=1;S.tlpos=null;S.bsz={};S.stk=Object.assign({},S.stk||{},{fixed:true,pos:null,size:0})}S.topa=clamp(+S.topa||.9,.25,1);S.stk=Object.assign({size:110,fixed:false,pos:null},S.stk&&typeof S.stk==='object'?S.stk:{});
+S.bsz=S.bsz&&typeof S.bsz==='object'?S.bsz:{};if(!S.hud4){S.hud2=S.hud3=S.hud4=1;S.tlp='right';S.tlpos=null;S.bsz={};S.stk=Object.assign({},S.stk||{},{fixed:true,pos:null,size:0})}S.topa=clamp(+S.topa||.9,.25,1);S.stk=Object.assign({size:110,fixed:false,pos:null},S.stk&&typeof S.stk==='object'?S.stk:{});
 const stkPos=()=>S.stk.pos||(S.tlp==='left'?[86,70]:[13.2,70]);const stkSz=()=>S.stk.size||clamp(Math.round((wrap.clientHeight||600)*.26),96,250);
 function applyLayout(){const pos=S.tlpos||LPRE[S.tlp];for(const id of TB){const b=$(id),p=(pos[id]||LDEF[id]);b.style.left=p[0]+'%';b.style.top=p[1]+'%';b.style.right='auto';b.style.bottom='auto';b.style.transform='translate(-50%,-50%)';b.style.setProperty('--bs',clamp(+S.bsz[id]||1,.5,1.8));{const hu=clamp((wrap.clientHeight||600)/941,.41,1),z=Math.round((({tFire:180,tJet:160,tRel:96,tNade:108,tSwap:96,tZoom:124,tPick:124,tRun:120,tCrouch:134})[id]||100)*hu);for(const k of['width','height','min-width','max-width','max-height'])b.style.setProperty(k,z+'px','important');b.style.setProperty('min-height','0','important')}}
  wrap.style.setProperty('--to',S.topa);wrap.style.setProperty('--sk',stkSz()+'px');wrap.style.setProperty('--hu',clamp((wrap.clientHeight||600)/941,.41,1).toFixed(3));const st=$('stick');st.classList.toggle('fixed',!!S.stk.fixed);
@@ -2379,8 +2422,8 @@ $('randBtn').onclick=()=>{S.look=randomLook();{const o=(S.prog&&S.prog.own&&S.pr
 $('custDone').onclick=()=>{mode='menu';showOv('menu')};
 
 function setupModeUI(){const b=brawl();$('tFire').hidden=false;
- $('tFire').textContent=b?'Punch':'Fire';$('tJet').textContent=b?'Jump':'Jet';$('tNade').textContent=b?'Grab':'Grenade';
- wrap.classList.toggle('bui',b);$('tRel').hidden=false;$('tRel').textContent=b?'Dodge':'Reload';for(const id of['tSwap','tZoom','tPick'])if(b)$(id).hidden=true;$('fuelBar').style.display=b?'none':'';hudKey=''}
+ $('tFire').textContent=b?'Punch':'Fire';$('tJet').textContent=b?'Jump':'FLY';$('tNade').textContent=b?'Grab':'Grenade';
+ wrap.classList.toggle('bui',b);$('tRel').hidden=false;$('tRel').textContent=b?'Dodge':'Reload';for(const id of['tSwap','tZoom','tPick'])if(b)$(id).hidden=true;hudKey=''}
 /* ---------- HUD ---------- */
 let boardKey='',hudKey='',pickKey='';
 const GICON={pistol:'pistol',rifle:'rifle',smg:'smg',shotgun:'shotgun',sniper:'sniper',rocket:'rocket'};
@@ -2389,7 +2432,7 @@ function hud(){
  if(!me)return;
  $('hpb').style.transform=`scaleX(${me.hp/100})`;$('hpb').style.background=me.hp>40?'#3fbf5a':'#e8483b';$('hpt').textContent=`${Math.ceil(me.hp)}`;
  $('fub').style.transform=`scaleX(${me.fuel/100})`;$('tJet').style.setProperty('--fu',(me.fuel/100).toFixed(3));
- {const br=brawl();$('hud').classList.toggle('brm',br);$('tRel').hidden=!br;$('tRun').hidden=br;$('tCrouch').hidden=br;$('tRun').classList.toggle('act',!!me.sprint);$('tRun').classList.toggle('tired',!!me.tired);$('tRun').style.setProperty('--st',((me.stam??100)/100).toFixed(3));$('stb').style.transform=`scaleX(${(me.stam??100)/100})`;$('stb').classList.toggle('tired',!!me.tired);$('tCrouch').classList.toggle('act',!!me.crouch)}
+ {const br=brawl();$('hud').classList.toggle('brm',br);$('tRel').hidden=!br;$('tCrouch').hidden=br;$('tRun').classList.toggle('act',!!me.sprint);$('tRun').classList.toggle('tired',!!me.tired);$('tRun').style.setProperty('--st',((me.stam??100)/100).toFixed(3));$('stb').style.transform=`scaleX(${(me.stam??100)/100})`;$('stb').classList.toggle('tired',!!me.tired);$('tCrouch').classList.toggle('act',!!me.crouch)}
  if(brawl()){const k2='brawl'+(me.held?1:0)+touch.on;if(k2!==hudKey){hudKey=k2;const t=touch.on;
   $('slot0').className='slot act';$('slot0').innerHTML=`<small>${t?'Punch button':'Click'}</small><b>Punch</b><small>Hits harder on hurt enemies</small>`;
   $('slot1').className='slot'+(me.held?' act':'');$('slot1').innerHTML=`<small>${t?'Grab button':'E or right click'}</small><b>${me.held?'Throw!':'Grab'}</b><small>${me.held?'Aim at the edge and press again':'Get close first'}</small>`;
