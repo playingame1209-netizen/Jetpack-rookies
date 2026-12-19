@@ -1251,7 +1251,7 @@ function nadeCrate(){
  b(.84,.03,.49,PM.straw,0,.15,0);
  for(const x of[-.18,.18]){const n=grenadeModel();n.position.set(x,.3,0);n.rotation.z=x>0?.3:-.3;g.add(n)}
  return mergeTree(g)}
-function gunModel(id){
+function gunModel(id,skin){
  const g=new T.Group(),G=GM;
  const box=(w,hh,d,m,x,y,z,rx=0)=>{const o=new T.Mesh(new T.BoxGeometry(w,hh,d),m);o.position.set(x,y,z);o.rotation.x=rx;o.castShadow=true;g.add(o);return o};
  const cyl=(r1,r2,len,m,x,y,z,seg=12)=>{const o=new T.Mesh(new T.CylinderGeometry(r1,r2,len,seg),m);o.rotation.x=Math.PI/2;o.position.set(x,y,z);o.castShadow=true;g.add(o);return o};
@@ -1299,7 +1299,7 @@ function gunModel(id){
   const tip=new T.Mesh(new T.ConeGeometry(.13,.26,16),G.red);tip.rotation.x=-Math.PI/2;tip.position.set(0,.12,-1.41);tip.castShadow=true;g.add(tip);
   box(.06,.16,.08,G.poly,0,-.04,-.05,-.25);box(.05,.14,.07,G.poly,0,-.03,-.45,-.15);trig(-.13);
   box(.02,.1,.03,G.dark,-.1,.22,-.55);box(.05,.02,.03,G.dark,-.1,.27,-.55);box(.02,.06,.02,G.dark,-.1,.2,-.2)}
- return mergeTree(g)}
+ if(skin&&skin!=='std')try{skinGun(g,skin)}catch(e){}return mergeTree(g)}
 
 /* ---------- funny faces ---------- */
 const LOOK={
@@ -1576,7 +1576,7 @@ function soldier(p){if(p.look&&p.look.sp===8)p.look=Object.assign({},p.look,{sp:
  const v0=new T.Vector3(-.64,.03,.05),v1=new T.Vector3(0,-.04,-.62),mid=v0.clone().add(v1).multiplyScalar(.5),dv=v1.clone().sub(v0);
  const la=tube(.075,.07,dv.length(),M(col),mid.x,mid.y,mid.z,arm);la.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dv.normalize());
  ball(.07,skinM,0,-.05,-.64,1,1,1,arm);
- const guns={};for(const id in WEAP){const m=gunModel(id);m.position.set(.02,0,-.15);m.visible=id==='rifle';arm.add(m);guns[id]=m}
+ const guns={},wsk=cosOf(p,'wpn');for(const id in WEAP){const m=gunModel(id,wsk);m.position.set(.02,0,-.15);m.visible=id==='rifle';arm.add(m);guns[id]=m}
  const mfl=new T.Group();for(const ry of[0,Math.PI/2]){const pl=new T.Mesh(new T.PlaneGeometry(.42,.42),flashMat);pl.rotation.y=ry;mfl.add(pl)}const fc=new T.Mesh(new T.PlaneGeometry(.3,.3),flashMat);mfl.add(fc);mfl.visible=false;arm.add(mfl);p.flash=mfl;
  p.mesh=g;p.legs=[lL,lR];p.arm=arm;p.flame=flame;p.head=head;p.faceMat=faceMat;p.eyes=eyes;p.guns3=guns;p.shownW='rifle';
  if(L0.sp===8&&TROOP){g.children.slice(0,7).forEach(o=>o.visible=false);for(const o of g.children)if(o.isMesh&&Math.abs(Math.abs(o.position.x)-.33)<1e-3&&Math.abs(o.position.y-1.45)<1e-3)o.visible=false;
@@ -2801,11 +2801,12 @@ const WPAT={tan:(g,W,H,a,b)=>{g.fillStyle=a;g.fillRect(0,0,W,H);const cs=[b,'#d8
  void:(g,W,H,a,b)=>{g.fillStyle=b;g.fillRect(0,0,W,H);g.strokeStyle=a;g.lineWidth=3;for(let y=0;y<H+20;y+=22)for(let x=0;x<W+20;x+=26){const cx=x+(y/22%2)*13;g.beginPath();for(let k=0;k<6;k++){const an=k*Math.PI/3;g[k?'lineTo':'moveTo'](cx+10*Math.cos(an),y+10*Math.sin(an))}g.closePath();g.stroke()}},
  royal:(g,W,H,a,b)=>{g.fillStyle=a;g.fillRect(0,0,W,H);g.strokeStyle=b;g.lineWidth=3;for(let i=0;i<6;i++){g.beginPath();g.arc((i%3)*48+20,Math.floor(i/3)*64+30,16,0,5);g.stroke();g.beginPath();g.arc((i%3)*48+36,Math.floor(i/3)*64+44,8,3,8);g.stroke()}},
  cyber:(g,W,H,a,b)=>{g.fillStyle=b;g.fillRect(0,0,W,H);g.strokeStyle='#7ff3ff';g.fillStyle='#7ff3ff';g.lineWidth=2;for(let i=0;i<9;i++){const y=8+i*14,x=(i*37)%80;g.beginPath();g.moveTo(0,y);g.lineTo(x,y);g.lineTo(x+10,y+8);g.lineTo(W,y+8);g.stroke();g.beginPath();g.arc(x+10,y+8,3,0,7);g.fill()}}};
-const WSK={};function wpnSkin(p,guns){const sk=itemOf('wpn',cosOf(p,'wpn'));if(!sk.a)return;
+const WSK={};function wskMats(sid){const sk=itemOf('wpn',sid);if(!sk.a)return null;
  const pt=WPAT[sk.id]&&canvasTex((g,W,H)=>WPAT[sk.id](g,W,H,sk.a,sk.b),0,128,128);
  const M=WSK[sk.id]||(WSK[sk.id]={a:new T.MeshPhongMaterial(pt?{color:'#ffffff',map:pt,specular:'#777',shininess:45}:{color:sk.a,specular:'#666',shininess:35}),b:new T.MeshPhongMaterial({color:sk.b,specular:'#444',shininess:20}),g:new T.MeshBasicMaterial({color:sk.g||sk.a})});
- for(const k in M)M[k].userData.shared=true;
- for(const id in guns)guns[id].traverse(o=>{if(!o.isMesh)return;const m=o.material;if(m===GM.poly||m===GM.od||m===GM.tan||m===GM.wood)o.material=M.a;else if(m===GM.dark)o.material=M.b;else if(m===GM.glass||m===GM.red)o.material=M.g})}
+ for(const k in M)M[k].userData.shared=true;return M}
+function skinGun(g,sid){const M=wskMats(sid);if(!M)return;g.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(m===GM.poly||m===GM.od||m===GM.tan||m===GM.wood)o.material=M.a;else if(m===GM.dark)o.material=M.b;else if(m===GM.glass||m===GM.red)o.material=M.g})}
+function wpnSkin(p,guns){}
 function outfitOf(p){return p.look&&p.look.sp===8?itemOf('trooper',skinOf(p,'trooper')):itemOf('rookie',skinOf(p,'rookie'))}
 const GLOWM={};function gmat(c,o=1){const k=c+'|'+o;if(!GLOWM[k]){GLOWM[k]=new T.MeshBasicMaterial({color:c,transparent:o<1,opacity:o,depthWrite:o>=1,side:T.DoubleSide});GLOWM[k].userData.shared=1}return GLOWM[k]}
 const METM={};function mmat(c,met=.5,ro=.4){const k=c+'|'+met+'|'+ro;if(!METM[k]){METM[k]=toyMat(new T.MeshStandardMaterial({color:c,metalness:met,roughness:ro}),.3,.6);METM[k].userData.shared=1}return METM[k]}
@@ -2876,7 +2877,7 @@ function thumbRun(){const k=THQ.shift();if(!k){thBusy=false;return}
  if(!(ROOK&&TROOP)||!thumbInit()){THQ.unshift(k);setTimeout(thumbRun,700);return}
  const [cat,id]=k.split(':');let obj=null;
  try{if(cat==='nade'){const g=grenadeModel(id);g.scale.setScalar(3.3);g.rotation.z=-.3;obj=g;TCAM.position.set(0,.5,3.1);TCAM.lookAt(0,.15,0)}
-  else if(cat==='wpn'){const g=gunModel('rifle');THF={wpn:id};wpnSkin({id:'th',name:'',kind:'me'},{rifle:g});g.rotation.y=-Math.PI/2;g.position.set(-.45,0,0);obj=g;TCAM.position.set(0,.35,2.6);TCAM.lookAt(0,.02,0)}
+  else if(cat==='wpn'){const g=gunModel('rifle',id);g.rotation.y=-Math.PI/2;g.position.set(-.45,0,0);obj=g;TCAM.position.set(0,.35,2.6);TCAM.lookAt(0,.02,0)}
   else{const look=Object.assign({},S.look,{sp:cat==='trooper'?8:9});if(cat==='cos'){const it=itemOf('cos',id);look[it.look[0]]=it.look[1];if(it.look[0]==='hat')look.sp=9}
    THF={[cat]:id};if(cat==='rookie'||cat==='trooper'){THF.jet=null}
    const p=newPlayer('th','',S.color,'me',look,null);scene.remove(p.mesh);p.ground=true;p.pitch=0;
