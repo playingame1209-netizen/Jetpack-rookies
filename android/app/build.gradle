@@ -6,8 +6,8 @@ android {
         applicationId 'com.jetpackrookies.game'
         minSdk 24
         targetSdk 35
-        versionCode 11
-        versionName '1.9.0'
+        versionCode 12
+        versionName '2.0.0'
         // Replace with YOUR AdMob IDs before publishing (these are Google's public test IDs).
         manifestPlaceholders = [admobAppId: 'ca-app-pub-3940256099942544~3347511713']
         buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
